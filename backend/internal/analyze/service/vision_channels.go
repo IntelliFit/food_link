@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -49,8 +50,12 @@ type channelHealth struct {
 	// elapsed time is a lower bound on this channel's current latency.
 	abandoned []channelSample
 	failures  int
-	openUntil time.Time
-	probe     bool
+	// hardFailures counts consecutive timeouts, HTTP and network errors (not
+	// answers that failed validation, which can be the photo's fault).
+	hardFailures    int
+	lastHardFailure time.Time
+	openUntil       time.Time
+	probe           bool
 }
 
 type visionChannelRouter struct {
@@ -106,6 +111,15 @@ func normalizeVisionRouting(c config.VisionRoutingConfig) config.VisionRoutingCo
 	if c.OrdinaryHedgeSeconds < 0 || c.OrdinaryHedgeSeconds > 120 {
 		c.OrdinaryHedgeSeconds = 0
 	}
+	c.OrdinaryChannelOrder = normalizeOrdinaryChannelOrder(c.OrdinaryChannelOrder)
+	switch model := strings.TrimSpace(c.OrdinaryBackupModel); model {
+	case "off", "none":
+		c.OrdinaryBackupModel = ""
+	case gemini3FlashModel, gemini35FlashModel, precisionGeminiFlashModel, relayGemini37FlashModel:
+		c.OrdinaryBackupModel = model
+	default:
+		c.OrdinaryBackupModel = gemini35FlashModel
+	}
 	if c.BalancedRoutingEnabled {
 		// Sequential attempts: one response budget per channel, no paid shadows.
 		c.A6ShadowPercent = 0
@@ -132,7 +146,8 @@ func (s *AnalyzeService) ConfigureA6VisionRouting(apiKey, baseURL string, c conf
 		slog.Bool("a6_independent_upstream", c.A6IndependentUpstream), slog.Int("shadow_max_concurrent", c.ShadowMaxConcurrent),
 		slog.Int("hedge_min_seconds", c.HedgeMinSeconds), slog.Int("hedge_max_seconds", c.HedgeMaxSeconds),
 		slog.Int("third_hedge_seconds", c.ThirdHedgeSeconds), slog.Int("overall_timeout_seconds", c.OverallTimeoutSeconds),
-		slog.String("ordinary_image_model", c.OrdinaryImageModel), slog.Int("ordinary_hedge_seconds", c.OrdinaryHedgeSeconds))
+		slog.String("ordinary_image_model", c.OrdinaryImageModel), slog.Int("ordinary_hedge_seconds", c.OrdinaryHedgeSeconds),
+		slog.String("ordinary_channel_order", c.OrdinaryChannelOrder), slog.String("ordinary_backup_model", c.OrdinaryBackupModel))
 }
 
 func (r *visionChannelRouter) approved(model string) bool {
@@ -207,11 +222,15 @@ func (r *visionChannelRouter) record(key string, duration time.Duration, err err
 		h.samples = h.samples[len(h.samples)-256:]
 	}
 	if err == nil {
-		h.failures = 0
+		h.failures, h.hardFailures = 0, 0
 		h.openUntil = time.Time{}
 		return false
 	}
 	h.failures++
+	if isHardChannelFailure(err) {
+		h.hardFailures++
+		h.lastHardFailure = now
+	}
 	failed := 0
 	for _, sample := range h.samples {
 		if !sample.valid {
@@ -219,10 +238,55 @@ func (r *visionChannelRouter) record(key string, duration time.Duration, err err
 		}
 	}
 	if h.failures >= r.config.CircuitFailures || (len(h.samples) >= 20 && float64(failed)/float64(len(h.samples)) > 0.05) {
-		h.openUntil = now.Add(time.Duration(r.config.CircuitCooldownSeconds) * time.Second)
+		h.openUntil = now.Add(r.circuitCooldown(h.hardFailures))
 		return true
 	}
 	return false
+}
+
+// circuitCooldown doubles the configured cooldown for every hard failure past
+// the threshold, up to balancedMaxCooldown. At a few photos an hour a fixed
+// 60s let nearly every user photo re-test a channel that had been down for
+// hours (2026-12-01, OpenLux Gemini 3.6).
+func (r *visionChannelRouter) circuitCooldown(hardFailures int) time.Duration {
+	base := time.Duration(r.config.CircuitCooldownSeconds) * time.Second
+	cooldown := base
+	for extra := hardFailures - r.config.CircuitFailures; extra > 0 && cooldown < balancedMaxCooldown; extra-- {
+		cooldown *= 2
+	}
+	if cooldown > balancedMaxCooldown {
+		cooldown = max(balancedMaxCooldown, base)
+	}
+	return cooldown
+}
+
+// isHardChannelFailure reports failures that say the channel itself is down:
+// timeouts, HTTP errors and network errors, not an answer that failed
+// validation.
+func isHardChannelFailure(err error) bool {
+	switch visionChannelStatus(err) {
+	case "timeout", "rate_limited", "failed":
+		return true
+	}
+	return false
+}
+
+// normalizeOrdinaryChannelOrder accepts "a6,openlux" or "openlux,a6" and
+// defaults to A6 first.
+func normalizeOrdinaryChannelOrder(raw string) string {
+	order := []string{}
+	for _, part := range strings.Split(strings.ToLower(raw), ",") {
+		part = strings.TrimSpace(part)
+		if (part == geminiA6Upstream || part == geminiOpenLuxUpstream) && !slices.Contains(order, part) {
+			order = append(order, part)
+		}
+	}
+	for _, upstream := range []string{geminiA6Upstream, geminiOpenLuxUpstream} {
+		if !slices.Contains(order, upstream) {
+			order = append(order, upstream)
+		}
+	}
+	return strings.Join(order, ",")
 }
 
 func (r *visionChannelRouter) hedgeDelay(key string) time.Duration {
@@ -252,6 +316,9 @@ func (r *visionChannelRouter) hedgeDelay(key string) time.Duration {
 type channelPlan struct {
 	client          LLMClient
 	upstream, model string
+	// tier orders plans of one kind: 0 is the family's own model, 1 a backup
+	// model tried only after the tier-0 plans on healthy channels.
+	tier int
 }
 type channelResult struct {
 	plan     channelPlan
@@ -269,13 +336,13 @@ func (s *AnalyzeService) runChannelGeminiVision(ctx context.Context, stage, prim
 	if req == nil {
 		req = &visionRequest{mode: stage}
 	}
-	plans := []channelPlan{{primaryClient, primaryUpstream, primaryModel}}
+	plans := []channelPlan{{client: primaryClient, upstream: primaryUpstream, model: primaryModel}}
 	alt, altUpstream, altModel := s.alternateGeminiClient(primaryModel, primaryUpstream)
 	if alt != nil && alt != primaryClient {
-		plans = append(plans, channelPlan{alt, altUpstream, altModel})
+		plans = append(plans, channelPlan{client: alt, upstream: altUpstream, model: altModel})
 	}
 	if r.approved(primaryModel) {
-		plans = append([]channelPlan{{r.a6, geminiA6Upstream, primaryModel}}, plans...)
+		plans = append([]channelPlan{{client: r.a6, upstream: geminiA6Upstream, model: primaryModel}}, plans...)
 		// Cost order: A6, OpenLux, Wanjie. Existing precision model mappings travel with each channel.
 		sort.SliceStable(plans, func(i, j int) bool {
 			return visionChannelCostRank(plans[i].upstream) < visionChannelCostRank(plans[j].upstream)
@@ -540,7 +607,7 @@ func (s *AnalyzeService) startVisionShadow(ctx context.Context, req *visionReque
 		defer cancel()
 		shadowCtx, span := apm.StartSpan(shadowCtx, "analysis.vision_shadow", attribute.String("analysis.evaluation_id", evaluationID))
 		defer span.End()
-		result := s.callVisionChannel(shadowCtx, req, stage, channelPlan{r.a6, geminiA6Upstream, model}, prompt, urls, temperature, validate, true)
+		result := s.callVisionChannel(shadowCtx, req, stage, channelPlan{client: r.a6, upstream: geminiA6Upstream, model: model}, prompt, urls, temperature, validate, true)
 		var base visionComparison
 		// Main and shadow start together; a failed/fast shadow must not wait forever for the task.
 		waitCtx, waitCancel := context.WithTimeout(context.WithoutCancel(ctx), 60*time.Second)

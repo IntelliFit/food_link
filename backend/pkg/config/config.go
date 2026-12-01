@@ -197,6 +197,14 @@ type VisionRoutingConfig struct {
 	// channel before a second channel starts; 0 keeps the adaptive delay. At
 	// response_wait_seconds or more the second channel runs only on failure.
 	OrdinaryHedgeSeconds int `mapstructure:"ordinary_hedge_seconds"`
+	// OrdinaryChannelOrder ranks the cheaper relays for ordinary photos and
+	// text, e.g. "a6,openlux" (default) or "openlux,a6". Wanjie stays the last
+	// resort either way, and a channel that fails or turns slow moves back.
+	OrdinaryChannelOrder string `mapstructure:"ordinary_channel_order"`
+	// OrdinaryBackupModel is tried on the same relays after the ordinary model,
+	// so one model going down does not fail the photo. Empty means
+	// gemini-3.5-flash; "off" disables it.
+	OrdinaryBackupModel string `mapstructure:"ordinary_backup_model"`
 }
 
 type AppAuthConfig struct {
