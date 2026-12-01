@@ -4814,7 +4814,7 @@ export async function recordMealRecommendationFeedback(payload: { run_id: string
   if (res.statusCode !== 200) throw new Error('餐食反馈暂未保存')
 }
 
-export async function previewMeals(payload: { meal_type: string; location?: PetChatLocation; radius_km?: number; exclude_source_ids?: string[]; judge_mode?: 'skip' | 'background' }): Promise<DietRecommendationResult> {
+export async function previewMeals(payload: { meal_type: string; location?: PetChatLocation; radius_km?: number; exclude_source_ids?: string[]; judge_mode?: 'skip' | 'background'; list_limit?: number }): Promise<DietRecommendationResult> {
   const res = await authenticatedRequest('/api/diet/recommendations/preview', { method: 'POST', data: payload, timeout: 30000 })
   return res.data as DietRecommendationResult
 }

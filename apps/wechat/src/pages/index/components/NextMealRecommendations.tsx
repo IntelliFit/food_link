@@ -8,6 +8,7 @@ import { mealLocationFailure, mealPreviewFailure, requestMealLocation } from '..
 import { canNavigateMeal, navigateToMeal } from '../../../utils/meal-navigation'
 import { ensureWeappPrivacyAuthorized } from '../../../utils/weapp-privacy'
 import { mealSource, mealTitle } from '../../../utils/meal-presentation'
+import { nearbyMealsUrl } from '../../../utils/nearby-meal-list'
 import { rememberRecommendedDish } from '../../../utils/meal-dish-recommended'
 import { collectFoodDisplayImageUrls } from '../../../utils/food-display-image'
 import { mergeJudgedPreview, readMealPreviewCache, recentMealRecords, recordMealName, writeMealPreviewCache } from '../../../utils/meal-preview-cache'
@@ -384,6 +385,7 @@ export default function NextMealRecommendations({ mealType, mealName, refreshKey
         <>
           {!!option && /^foodlink-diet-decision-v[23](?:\.|$)/.test(result?.decision_engine_version || '') && <View className='meal-picks__footer'>
             {result?.decision_basis ? <View className='meal-picks__text-action' aria-role='button' onClick={() => void showDietDecisionEvidence(result.decision_basis!, option.reason, { result, option }).catch(() => {})}><Text>为什么推荐</Text></View> : null}
+            <View className='meal-picks__text-action' aria-role='button' onClick={() => void Taro.navigateTo({ url: nearbyMealsUrl({ mealType: result?.meal_type || mealType, mealLabel: result?.meal_label || mealName, date: result?.meal_date || refreshKey.split(':')[0] }) })}><Text>看附近全部</Text></View>
             <View className='meal-picks__text-action' aria-role='button' onClick={() => void swap()}><Text>换一组</Text><Text className='iconfont icon-right-arrow' /></View>
           </View>}
           {!!error && !!option && <Text className='meal-picks__error' onClick={() => void load()}>本次刷新未成功，保留上次推荐。{error}</Text>}

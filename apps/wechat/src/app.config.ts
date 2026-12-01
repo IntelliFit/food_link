@@ -96,7 +96,7 @@ export default defineAppConfig({
   subpackages: [
     // 完整分析（原分析 Tab）：从伙伴页进入的二级页，挪出主包；伙伴页打开时预下载。
     { root: 'packageStats', name: 'stats', pages: ['pages/stats/index'] },
-    { root: 'packageMeal', name: 'meal', pages: ['pages/detail/index', 'pages/create/index', 'pages/mine/index', 'pages/room/index'] },
+    { root: 'packageMeal', name: 'meal', pages: ['pages/detail/index', 'pages/create/index', 'pages/mine/index', 'pages/room/index', 'pages/nearby/index'] },
     { root: 'packageRecap', name: 'recap', pages: ['pages/recap/index'] },
     // onboarding_v2 实验组的新注册流程：先试拍一顿、3 句话建档
     { root: 'packageOnboarding', name: 'onboarding', pages: ['pages/try/index', 'pages/profile/index'] },

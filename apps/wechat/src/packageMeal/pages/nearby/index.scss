@@ -1,0 +1,58 @@
+.nearby-meals {
+  min-height: 100vh;
+  padding: 24rpx 28rpx 64rpx;
+  box-sizing: border-box;
+  background: #f6f8f4;
+
+  &__filters { display: flex; gap: 16rpx; margin-bottom: 20rpx; }
+  &__filter {
+    padding: 12rpx 28rpx;
+    border-radius: 999rpx;
+    background: #ffffff;
+    color: #55665c;
+    font-size: 26rpx;
+    line-height: 36rpx;
+    &.is-active { background: #1f6b4f; color: #ffffff; }
+  }
+  &__notice { margin-bottom: 20rpx; color: #92674c; font-size: 24rpx; line-height: 36rpx; }
+  &__loading { display: flex; justify-content: center; padding: 120rpx 0; }
+  &__spinner {
+    width: 48rpx;
+    height: 48rpx;
+    border: 5rpx solid #d7e4db;
+    border-top-color: #1f6b4f;
+    border-radius: 50%;
+    animation: nearby-meals-spin 0.8s linear infinite;
+    &--small { width: 28rpx; height: 28rpx; border-width: 4rpx; }
+  }
+  &__empty { padding: 120rpx 0; text-align: center; color: #718078; font-size: 28rpx; line-height: 44rpx; }
+  &__section { margin-bottom: 28rpx; }
+  &__section-title { display: block; margin: 0 8rpx 14rpx; color: #55665c; font-size: 25rpx; line-height: 36rpx; }
+  &__card { margin-bottom: 16rpx; border-radius: 24rpx; background: #ffffff; overflow: hidden; }
+  &__summary { display: flex; align-items: center; gap: 16rpx; padding: 26rpx 28rpx; }
+  &__copy { flex: 1; min-width: 0; }
+  &__title { display: block; color: #1f3a2e; font-size: 31rpx; line-height: 46rpx; font-weight: 600; }
+  &__source { display: block; margin-top: 4rpx; color: #55665c; font-size: 25rpx; line-height: 38rpx; }
+  &__nutrition { display: block; margin-top: 4rpx; color: #718078; font-size: 24rpx; line-height: 36rpx; }
+  &__chevron { color: #9aa79f; font-size: 40rpx; transition: transform 0.2s; &.is-open { transform: rotate(90deg); } }
+  &__detail { padding: 0 28rpx 26rpx; border-top: 1rpx solid #edf2ee; }
+  &__item, &__reason { display: block; margin-top: 14rpx; color: #355247; font-size: 27rpx; line-height: 42rpx; }
+  &__note { display: block; margin-top: 10rpx; color: #92674c; font-size: 24rpx; line-height: 36rpx; }
+  &__actions { display: flex; flex-wrap: wrap; gap: 16rpx; margin-top: 22rpx; }
+  &__action {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 148rpx;
+    min-height: 64rpx;
+    padding: 0 28rpx;
+    border-radius: 999rpx;
+    background: #eef5f0;
+    color: #1f6b4f;
+    font-size: 26rpx;
+    box-sizing: border-box;
+    &--primary { background: #1f6b4f; color: #ffffff; }
+  }
+}
+
+@keyframes nearby-meals-spin { to { transform: rotate(360deg); } }
