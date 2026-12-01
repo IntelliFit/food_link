@@ -31,6 +31,7 @@ import { SUBMIT_ANALYSIS_ENGINE } from '../../../utils/analysis-engine'
 import { loadAnalyzeNutritionBudget } from '../../../utils/analyze-nutrition-budget'
 import { captureAuthSession, isAuthSessionCurrent, type AuthSession } from '../../../utils/auth-session'
 import { useRecordDate } from '../../../hooks/useRecordDate'
+import { decodeRouteParam } from '../../../utils/route-param'
 import RecordDateField from '../../../components/RecordDateField'
 import './index.scss'
 
@@ -67,12 +68,12 @@ const readSuggestRatioPreference = (): boolean => {
 }
 
 function RecordTextPage() {
-  const [recordDate, setRecordDate] = useRecordDate(String(Taro.getCurrentInstance().router?.params?.date || getTodayRecordDateKey()))
+  const [recordDate, setRecordDate] = useRecordDate(decodeRouteParam(Taro.getCurrentInstance().router?.params?.date) || getTodayRecordDateKey())
   const mealTypeChosenRef = useRef(false)
   const dietGoalChosenRef = useRef(false)
   const visibleRef = useRef(true)
   const mountedRef = useRef(true)
-  const [foodText, setFoodText] = useState(() => String(Taro.getCurrentInstance().router?.params?.text || ''))
+  const [foodText, setFoodText] = useState(() => decodeRouteParam(Taro.getCurrentInstance().router?.params?.text))
   const [foodAmount, setFoodAmount] = useState('')
   const [selectedMeal, setSelectedMeal] = useState(() => inferDefaultMealTypeFromLocalTime())
   const [dietGoal, setDietGoal] = useState('none')
