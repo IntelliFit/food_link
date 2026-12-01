@@ -197,6 +197,11 @@ type VisionRoutingConfig struct {
 	// channel before a second channel starts; 0 keeps the adaptive delay. At
 	// response_wait_seconds or more the second channel runs only on failure.
 	OrdinaryHedgeSeconds int `mapstructure:"ordinary_hedge_seconds"`
+	// LastResortSilenceSeconds is how long the newest channel of an ordinary
+	// photo may stay silent before Wanjie starts beside it; 0 uses the built-in
+	// 25 s, and response_wait_seconds or more turns it off (Wanjie only after
+	// every other channel has finished).
+	LastResortSilenceSeconds int `mapstructure:"last_resort_silence_seconds"`
 	// OrdinaryChannelOrder ranks the cheaper relays for ordinary photos and
 	// text, e.g. "a6,openlux" (default) or "openlux,a6". Wanjie stays the last
 	// resort either way, and a channel that fails or turns slow moves back.

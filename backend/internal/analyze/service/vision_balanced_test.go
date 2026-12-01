@@ -130,9 +130,8 @@ func TestBalancedVisionReportsAllChannelsFailing(t *testing.T) {
 
 	_, err := s.runBalancedGeminiVision(standardVisionCtx(), "food_image", geminiOpenLuxUpstream, gemini3FlashModel, "prompt", []string{"image"}, 0, validateNonEmptyFoodAnalysisResult)
 	require.ErrorIs(t, err, ErrEmptyFoodAnalysisResult)
-	require.EqualValues(t, 1, c.wanjie.calls.Load(), "Wanjie is tried once, never retried")
-	for _, f := range []*channelFixture{c.openlux, c.a6} {
-		require.EqualValues(t, 2, f.calls.Load(), "each relay is tried once per model (ordinary + backup), never retried")
+	for _, f := range []*channelFixture{c.wanjie, c.openlux, c.a6} {
+		require.EqualValues(t, 1, f.calls.Load(), "each channel is tried once, never retried; no food found is not worth the backup model")
 	}
 }
 
@@ -228,8 +227,8 @@ func TestBalancedVisionOrdinaryPhotoUsesConfiguredModel(t *testing.T) {
 func TestBalancedVisionOrdinaryModelKeepsWanjieOnGemini3(t *testing.T) {
 	c := balancedChannels{
 		wanjie:  &channelFixture{result: channelFood("万界米饭"), args: make(chan channelCallArgs, 1)},
-		openlux: &channelFixture{err: errors.New("upstream 500")},
-		a6:      &channelFixture{err: errors.New("upstream 500"), args: make(chan channelCallArgs, 4)},
+		openlux: &channelFixture{err: errors.New("gemini api error 500: internal")},
+		a6:      &channelFixture{err: errors.New("gemini api error 500: internal"), args: make(chan channelCallArgs, 4)},
 	}
 	s := newOrdinaryModelRoutingService(t, c, precisionGeminiFlashModel)
 
@@ -248,13 +247,13 @@ func TestBalancedVisionSurvivesDecember1Outage(t *testing.T) {
 	down := func(model string) func(string) (map[string]any, error) {
 		return func(m string) (map[string]any, error) {
 			if m == model {
-				return nil, errors.New("upstream 503")
+				return nil, errors.New("gemini api error 503: The model service is temporarily unavailable")
 			}
 			return channelFood("米饭 " + m), nil
 		}
 	}
 	c := balancedChannels{
-		wanjie:   &channelFixture{err: errors.New("upstream 404 MODEL_NOT_FOUND")},
+		wanjie:   &channelFixture{err: errors.New("gemini api error 404: MODEL_NOT_FOUND")},
 		wanjie35: &channelFixture{result: channelFood("万界3.5米饭")},
 		openlux:  &channelFixture{byModel: down(precisionGeminiFlashModel)},
 		a6:       &channelFixture{byModel: down(precisionGeminiFlashModel)},
@@ -277,8 +276,8 @@ func TestBalancedVisionWanjie35BeforeGemini3WhenEverythingElseFails(t *testing.T
 	c := balancedChannels{
 		wanjie:   &channelFixture{result: channelFood("万界米饭")},
 		wanjie35: &channelFixture{result: channelFood("万界3.5米饭")},
-		openlux:  &channelFixture{err: errors.New("upstream 503")},
-		a6:       &channelFixture{err: errors.New("upstream 503")},
+		openlux:  &channelFixture{err: errors.New("gemini api error 503: unavailable")},
+		a6:       &channelFixture{err: errors.New("gemini api error 503: unavailable")},
 	}
 	s := newOrdinaryModelRoutingService(t, c, precisionGeminiFlashModel)
 
@@ -428,4 +427,53 @@ func TestResolveModelConfigMapsA6Gemini36Route(t *testing.T) {
 	provider, model := resolveModelConfig("a6:" + precisionGeminiFlashModel)
 	require.Equal(t, "gemini", provider)
 	require.Equal(t, precisionGeminiFlashModel, model)
+}
+
+func TestBalancedVisionStartsWanjieWhenEveryRelayStaysSilent(t *testing.T) {
+	hang := func() *channelFixture { return &channelFixture{delay: 3 * time.Second, result: channelFood("迟到")} }
+	c := balancedChannels{wanjie: &channelFixture{result: channelFood("万界米饭")}, openlux: hang(), a6: hang()}
+	s := newBalancedRoutingService(t, c)
+	s.ConfigureA6VisionRouting("", "", config.VisionRoutingConfig{BalancedRoutingEnabled: true, ResponseWaitSeconds: 5, LastResortSilenceSeconds: 1})
+	s.visionChannels.a6 = c.a6
+	start := time.Now()
+
+	outcome, err := s.runBalancedGeminiVision(standardVisionCtx(), "food_image", geminiA6Upstream, gemini3FlashModel, "prompt", []string{"image"}, 0, validateNonEmptyFoodAnalysisResult)
+	require.NoError(t, err)
+	require.Equal(t, geminiPrimaryUpstream, outcome.upstream)
+	require.Less(t, time.Since(start), 2500*time.Millisecond, "Wanjie starts once the newest relay is silent, not after every relay times out")
+	require.EqualValues(t, 2, c.a6.calls.Load(), "both models were already running on A6")
+}
+
+func TestBalancedVisionTriesChannelsEvenWhenEveryCircuitIsOpen(t *testing.T) {
+	c := balancedChannels{wanjie: &channelFixture{result: channelFood("万界米饭")}, openlux: &channelFixture{result: channelFood("米饭")}, a6: &channelFixture{result: channelFood("a6米饭")}}
+	s := newBalancedRoutingService(t, c)
+	now := time.Now()
+	for _, p := range s.orderedBalancedPlans(defaultExecutionMode, false, true) {
+		key := channelKey(defaultExecutionMode, p.upstream, p.model)
+		for i := 0; i < 3; i++ {
+			s.visionChannels.record(key, time.Second, ErrEmptyFoodAnalysisResult, now)
+		}
+		require.False(t, s.visionChannels.acquire(key, now.Add(time.Second)))
+	}
+
+	outcome, err := s.runBalancedGeminiVision(standardVisionCtx(), "food_image", geminiA6Upstream, gemini3FlashModel, "prompt", []string{"image"}, 0, validateNonEmptyFoodAnalysisResult)
+	require.NoError(t, err, "open circuits order channels but must not fail the photo")
+	require.Equal(t, geminiA6Upstream, outcome.upstream)
+}
+
+func TestIsHardChannelFailure(t *testing.T) {
+	for err, hard := range map[error]bool{
+		context.DeadlineExceeded:                            true,
+		errors.New("gemini api error 503: unavailable"):     true,
+		errors.New("ofoxai api error 429: rate limited"):    true,
+		errors.New("gemini api error 404: MODEL_NOT_FOUND"): true,
+		errors.New("gemini api error 401: invalid key"):     true,
+		errors.New("dial tcp: connection refused"):          true,
+		errors.New("gemini api error 400: image too large"): false,
+		errors.New("下载 Gemini 图片失败: HTTP 404"):              false,
+		ErrEmptyFoodAnalysisResult:                          false,
+		context.Canceled:                                    false,
+	} {
+		require.Equal(t, hard, isHardChannelFailure(err), err.Error())
+	}
 }

@@ -111,6 +111,9 @@ func normalizeVisionRouting(c config.VisionRoutingConfig) config.VisionRoutingCo
 	if c.OrdinaryHedgeSeconds < 0 || c.OrdinaryHedgeSeconds > 120 {
 		c.OrdinaryHedgeSeconds = 0
 	}
+	if c.LastResortSilenceSeconds < 0 || c.LastResortSilenceSeconds > 120 {
+		c.LastResortSilenceSeconds = 0
+	}
 	c.OrdinaryChannelOrder = normalizeOrdinaryChannelOrder(c.OrdinaryChannelOrder)
 	switch model := strings.TrimSpace(c.OrdinaryBackupModel); model {
 	case "off", "none":
@@ -147,6 +150,7 @@ func (s *AnalyzeService) ConfigureA6VisionRouting(apiKey, baseURL string, c conf
 		slog.Int("hedge_min_seconds", c.HedgeMinSeconds), slog.Int("hedge_max_seconds", c.HedgeMaxSeconds),
 		slog.Int("third_hedge_seconds", c.ThirdHedgeSeconds), slog.Int("overall_timeout_seconds", c.OverallTimeoutSeconds),
 		slog.String("ordinary_image_model", c.OrdinaryImageModel), slog.Int("ordinary_hedge_seconds", c.OrdinaryHedgeSeconds),
+		slog.Int("last_resort_silence_seconds", c.LastResortSilenceSeconds),
 		slog.String("ordinary_channel_order", c.OrdinaryChannelOrder), slog.String("ordinary_backup_model", c.OrdinaryBackupModel))
 }
 
@@ -261,12 +265,21 @@ func (r *visionChannelRouter) circuitCooldown(hardFailures int) time.Duration {
 }
 
 // isHardChannelFailure reports failures that say the channel itself is down:
-// timeouts, HTTP errors and network errors, not an answer that failed
-// validation.
+// timeouts, network errors, 408/429/5xx, and 401/403/404 (key or model gone).
+// A 400/413, an image download error or an answer that failed validation can
+// be the photo's fault and must not lock a channel out for long.
 func isHardChannelFailure(err error) bool {
-	switch visionChannelStatus(err) {
-	case "timeout", "rate_limited", "failed":
+	if err == nil || errors.Is(err, context.Canceled) {
+		return false
+	}
+	if errors.Is(err, context.DeadlineExceeded) || isTransientLLMError(err) {
 		return true
+	}
+	msg := strings.ToLower(err.Error())
+	for _, code := range []string{"api error 401", "api error 403", "api error 404"} {
+		if strings.Contains(msg, code) {
+			return true
+		}
 	}
 	return false
 }

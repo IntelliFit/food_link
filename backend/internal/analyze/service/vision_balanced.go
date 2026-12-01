@@ -30,7 +30,9 @@ const relayGemini37FlashModel = "gemini-3.7-flash"
 var balancedPrecisionPriority = []string{geminiOpenLuxUpstream, geminiA6Upstream, geminiPrimaryUpstream}
 
 // isBalancedLastResort marks the channel that runs only after every other
-// channel has failed: it stays last in the order and never receives a hedge.
+// channel has failed, or for ordinary photos once the newest channel has stayed
+// silent through lastResortSilence: it stays last in the order and never
+// receives the ordinary hedge delay.
 // It keys on the upstream, not the model, so an ordinary photo on the
 // configured ordinary model keeps Wanjie's Gemini 3 Flash as its fallback.
 func isBalancedLastResort(p channelPlan) bool {
@@ -44,6 +46,13 @@ var (
 	balancedHedgeDelayPrecision = 22 * time.Second
 	balancedHedgeDelayMin       = 8 * time.Second
 	balancedHedgeDelayMax       = 25 * time.Second
+	// balancedLastResortSilence is how long the newest channel of an ordinary
+	// photo may stay silent before Wanjie starts beside it. Over 7 days to
+	// 2026-11-28, A6 Gemini 3.6 answered ordinary photos in ~19 s p50, 24% after
+	// 25 s, and 9 calls stayed silent for the full 45 s. With backup-model plans
+	// on both relays, waiting for every relay to finish would leave Wanjie no
+	// room in the 3x45 s budget.
+	balancedLastResortSilence = 25 * time.Second
 )
 
 // channelPrior is the 14-day production baseline (2026-10-18) used until a
@@ -379,6 +388,25 @@ func (s *AnalyzeService) balancedHedgeDelayFor(key string, fallback time.Duratio
 	return s.visionChannels.balancedHedgeDelay(key, fallback, now)
 }
 
+// lastResortSilence is how long the newest channel may stay silent before an
+// ordinary photo also starts the last-resort channel; 0 keeps Wanjie waiting
+// until every other channel has finished. Text and precision calls keep the
+// old rule. A window at or past the response budget can never fire, so it is
+// reported as off.
+func (s *AnalyzeService) lastResortSilence(precision, image bool) time.Duration {
+	if !image || precision {
+		return 0
+	}
+	silence := balancedLastResortSilence
+	if seconds := s.visionChannels.config.LastResortSilenceSeconds; seconds > 0 {
+		silence = time.Duration(seconds) * time.Second
+	}
+	if silence >= time.Duration(s.visionChannels.config.ResponseWaitSeconds)*time.Second {
+		return 0
+	}
+	return silence
+}
+
 // balancedHedgeDelay uses the channel's own recent p75 once enough valid samples
 // exist, bounded so a slow period cannot push the hedge out indefinitely.
 func (r *visionChannelRouter) balancedHedgeDelay(key string, fallback time.Duration, now time.Time) time.Duration {
@@ -464,23 +492,42 @@ func (s *AnalyzeService) runBalancedGeminiChannels(ctx context.Context, stage, p
 	next, pending, started := 0, 0, 0
 	leadUpstream := ""
 	var failures []error
+	var lastLaunchAt time.Time
+	silence := s.lastResortSilence(precision, image)
+	// hardSeen: some attempt failed in a way that says a channel is down. Until
+	// then a finished soft failure (no food found) is likely the photo, and the
+	// backup-model plans would only repeat it at extra cost.
+	hardSeen, ignoreCircuit := false, false
 	timer := time.NewTimer(time.Hour)
 	defer timer.Stop()
 	launch := func(reason string) bool {
 		for next < len(plans) {
 			p := plans[next]
-			// A channel still in flight may answer: wait for it before paying here.
+			if p.tier > 0 && started > 0 && pending == 0 && !hardSeen {
+				next++
+				continue
+			}
+			// A channel still in flight may answer: wait for it before paying here,
+			// unless the newest one has stayed silent through the silence window.
 			if pending > 0 && isBalancedLastResort(p) {
-				return false
+				if silence <= 0 {
+					return false
+				}
+				if remaining := silence - time.Since(lastLaunchAt); remaining > 0 {
+					resetTimer(timer, remaining)
+					return false
+				}
+				reason = "last_resort_silence"
 			}
 			next++
 			key := channelKey(req.mode, p.upstream, p.model)
-			if !r.acquire(key, time.Now()) {
+			if !r.acquire(key, time.Now()) && !ignoreCircuit {
 				logVisionChannelSkip(ctx, req, stage, p.upstream, p.model, "circuit_open", false)
 				continue
 			}
 			started++
 			pending++
+			lastLaunchAt = time.Now()
 			if leadUpstream == "" {
 				leadUpstream = p.upstream
 				outcome.primaryUpstream, outcome.primaryModel = p.upstream, p.model
@@ -489,15 +536,28 @@ func (s *AnalyzeService) runBalancedGeminiChannels(ctx context.Context, stage, p
 			logger.Info(ctx, "餐照渠道请求启动", slog.String("task_id", req.taskID), slog.String("execution_mode", req.mode),
 				slog.String("stage", stage), slog.String("upstream", p.upstream), slog.String("model", p.model),
 				slog.String("reason", reason), slog.Int("attempt", started), slog.Duration("response_wait", wait))
+			delay := s.balancedHedgeDelayFor(key, fallbackDelay, precision, image, time.Now())
+			if silence > 0 && silence < delay && next < len(plans) && isBalancedLastResort(plans[next]) {
+				// Only the last resort is left: wake for the silence window even
+				// when the hedge delay is longer.
+				delay = silence
+			}
 			go func() {
 				results <- s.callBalancedVisionChannel(hedgeCtx, req, stage, p, key, wait, prompt, imageURLs, temperature, validate, payloadCheck)
 			}()
-			resetTimer(timer, s.balancedHedgeDelayFor(key, fallbackDelay, precision, image, time.Now()))
+			resetTimer(timer, delay)
 			return true
 		}
 		return false
 	}
-	if !launch("priority") {
+	if !launch("priority") && len(plans) > 0 {
+		// Every circuit is open. A circuit only orders and skips channels; it
+		// must not fail a photo outright, so try them in order anyway.
+		next, ignoreCircuit = 0, true
+		logger.Warn(ctx, "餐照渠道全部熔断，仍按顺序尝试", slog.String("task_id", req.taskID), slog.String("execution_mode", req.mode))
+		launch("all_circuits_open")
+	}
+	if started == 0 {
 		return outcome, fmt.Errorf("Gemini 所有已配置渠道处于熔断或不可用状态")
 	}
 	for {
@@ -513,6 +573,7 @@ func (s *AnalyzeService) runBalancedGeminiChannels(ctx context.Context, stage, p
 				return outcome, nil
 			}
 			failures = append(failures, result.err)
+			hardSeen = hardSeen || isHardChannelFailure(result.err)
 			if result.plan.upstream == leadUpstream {
 				outcome.primaryError = result.err
 			} else {
