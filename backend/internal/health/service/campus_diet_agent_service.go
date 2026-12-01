@@ -164,6 +164,8 @@ type campusDietAgentRunState struct {
 	// ClosedVenues is what the opening hours ruled out in this turn's searches.
 	ClosedVenues mealClosedVenues
 	closedSeen   map[string]bool
+	// ListLimit > 0 asks the home preview for the longer list instead of the card's three.
+	ListLimit int
 	// NamedDishPick marks options that are the dish the user named: the user's own choice
 	// is not replaced by the engine's.
 	NamedDishPick bool

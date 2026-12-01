@@ -32,6 +32,9 @@ type MealPreviewInput struct {
 	ExcludeSourceIDs []string             `json:"exclude_source_ids,omitempty"`
 	// JudgeMode is "", "skip" or "background"; see mealJudgeModeSkip.
 	JudgeMode string `json:"judge_mode,omitempty"`
+	// ListLimit asks for the longer list behind the card (up to mealNearbyListMax options,
+	// nearest first) instead of the card's three. 0 is the card.
+	ListLimit int `json:"list_limit,omitempty"`
 }
 
 func (s *StatsService) PreviewMeals(ctx context.Context, userID string, input MealPreviewInput) (*DietRecommendationResult, error) {
@@ -40,7 +43,7 @@ func (s *StatsService) PreviewMeals(ctx context.Context, userID string, input Me
 	if strings.TrimSpace(userID) == "" {
 		return nil, fmt.Errorf("请先登录")
 	}
-	if len(input.ExcludeSourceIDs) > 60 || !validMealJudgeMode(input.JudgeMode) {
+	if len(input.ExcludeSourceIDs) > 60 || !validMealJudgeMode(input.JudgeMode) || input.ListLimit < 0 || input.ListLimit > mealNearbyListMax {
 		return nil, commonerrors.ErrBadRequest
 	}
 	if math.IsNaN(input.RadiusKM) || math.IsInf(input.RadiusKM, 0) || input.RadiusKM < 0 || input.RadiusKM > 10 {
@@ -52,6 +55,9 @@ func (s *StatsService) PreviewMeals(ctx context.Context, userID string, input Me
 		}
 	}
 	state := &campusDietAgentRunState{UserID: userID, Intent: "initial", Question: "下一餐吃什么", Location: input.Location, IsHomePreview: true, ExcludedSourceIDs: input.ExcludeSourceIDs, JudgeMode: input.JudgeMode}
+	if state.ListLimit = input.ListLimit; state.ListLimit > 0 {
+		state.JudgeMode = mealJudgeModeSkip // a list is ordered by rule; no model call
+	}
 	state.Constraints.RadiusKM = input.RadiusKM
 	if state.Constraints.RadiusKM == 0 {
 		state.Constraints.RadiusKM = 5
@@ -348,7 +354,7 @@ func (s *StatsService) hybridMealRecommendation(ctx context.Context, state *camp
 		if c.NutritionBasis == "unavailable" {
 			meal.score = 35
 		} // Unknown nutrition is not zero intake or a perfect nutritional match.
-		if state.IsHomePreview {
+		if state.IsHomePreview && state.ListLimit == 0 {
 			penalty, skipped := mealPreviewMemoryEffect(state, c)
 			if skipped {
 				continue
@@ -375,7 +381,7 @@ func (s *StatsService) hybridMealRecommendation(ctx context.Context, state *camp
 			_, evidencePenalty := mealEvidenceIssues(c, state.MealContext.MealType)
 			meal.venuePenalty = mealRecentVenuePenalty(state, c, bySourceID)
 			meal.score -= evidencePenalty + meal.venuePenalty
-			if state.IsHomePreview {
+			if state.IsHomePreview && state.ListLimit == 0 {
 				meal.plan = buildConditionalMealDayPlan(ctx, state, c, pool)
 				if meal.plan.Status == "conditional" {
 					meal.score -= math.Min(3, meal.plan.ProjectedLoss*5)
@@ -388,9 +394,12 @@ func (s *StatsService) hybridMealRecommendation(ctx context.Context, state *camp
 		eligible = append(eligible, meal)
 	}
 	// Reach comes first: options come from the nearest distance tier that holds a choice.
-	eligible, _, reachTier := mealKeepNearestTier(state, eligible)
+	reachTier := 0.0
+	if state.ListLimit == 0 {
+		eligible, _, reachTier = mealKeepNearestTier(state, eligible)
+	}
 	// A dish shown on the last few days rests while enough others remain.
-	if !verify && selectedID == "" {
+	if !verify && selectedID == "" && state.ListLimit == 0 {
 		eligible = mealDropRecentlyShown(state, eligible)
 	}
 	sort.SliceStable(eligible, func(i, j int) bool {
@@ -407,7 +416,7 @@ func (s *StatsService) hybridMealRecommendation(ctx context.Context, state *camp
 	add := func(meal groundedMeal, role, label string) {
 		c := meal.candidate
 		fingerprint := mealFingerprint(c)
-		if len(result.Recommendations) >= 3 || seen[fingerprint] {
+		if len(result.Recommendations) >= max(3, state.ListLimit) || seen[fingerprint] {
 			return
 		}
 		seen[fingerprint] = true
@@ -455,7 +464,18 @@ func (s *StatsService) hybridMealRecommendation(ctx context.Context, state *camp
 		}
 		result.Recommendations = append(result.Recommendations, option)
 	}
-	if state.IsHomePreview {
+	if state.IsHomePreview && state.ListLimit > 0 {
+		// The list behind the card: everything eligible, nearest first. Nothing is saved as
+		// shown, because a list is browsed, not recommended.
+		result.Title = "附近能吃的"
+		for _, meal := range mealNearbyList(eligible, state.ListLimit) {
+			role := "nearby"
+			if meal.candidate.Source == "food_record" {
+				role = "history"
+			}
+			add(meal, role, "")
+		}
+	} else if state.IsHomePreview {
 		chosen := selectVariedPreviewMeals(eligible)
 		if state.EngineVersion == dietDecisionEngineVersion {
 			chosen = s.arbitratePreviewMeals(ctx, state, eligible, result)
