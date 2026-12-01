@@ -2412,7 +2412,8 @@ func (s *StatsService) buildCampusDietAgentMealContext(ctx context.Context, user
 }
 
 func (s *StatsService) chargeCampusDietAgent(ctx context.Context, userID, sessionID string, result *CampusDietAgentResult, mealUnlocked bool, mealContext campusDietAgentMealContext) (int, string, *billing.PricingResult) {
-	if result == nil || !result.AgentUsed || result.Recommendation.NeedsClarification || len(result.Recommendation.Recommendations) == 0 {
+	// An explanation shows the meals it explains but recommends nothing new: free, as before.
+	if result == nil || !result.AgentUsed || result.Recommendation.NeedsClarification || len(result.Recommendation.Recommendations) == 0 || result.Recommendation.ExplainsPrevious {
 		return 0, "free_database_fallback", nil
 	}
 	pricing := billing.PriceTokenUsage(billing.PricingInput{Model: defaultIfEmpty(result.Recommendation.GeneratedBy, campusDietAgentModel), Usage: result.Usage}, s.aiUsagePricingConfig())

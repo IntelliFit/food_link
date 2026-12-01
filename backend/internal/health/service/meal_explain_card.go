@@ -43,7 +43,9 @@ func (s *StatsService) explainActiveMeals(ctx context.Context, state *campusDiet
 	}
 	recommendation := DietRecommendationResult{
 		Scene: defaultIfEmpty(state.ActiveResult.Scene, "eat_out"), Title: "推荐理由", Summary: answer,
-		Recommendations: []DietRecommendationOption{}, HarnessVersion: mealHarnessVersion,
+		// The meals being talked about are shown with the words (user, 2026-12-02: "聊的话一定要
+		// 带有这些餐食的信息，不能只是一个文字"). They are the same meals, marked as not new.
+		Recommendations: options, HarnessVersion: mealHarnessVersion,
 		SearchScope: state.ActiveResult.SearchScope, AgentConstraints: &state.Constraints, ExplainsPrevious: true,
 	}
 	result := &CampusDietAgentResult{AgentRunID: state.RunID, Answer: answer, Recommendation: recommendation, ToolTrace: state.ToolTrace, ToolCount: state.ToolCount, AgentUsed: used}

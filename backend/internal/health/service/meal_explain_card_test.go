@@ -64,7 +64,10 @@ func TestExplainAnswersFromTheCardWithoutSearching(t *testing.T) {
 	assert.Empty(t, repo.campusSearchFilters, "an explanation does not search")
 	assert.True(t, result.AgentUsed)
 	assert.True(t, result.Recommendation.ExplainsPrevious)
-	assert.Empty(t, result.Recommendation.Recommendations)
+	// The meals being explained come back with the words, the same ones and no others.
+	require.Len(t, result.Recommendation.Recommendations, 2)
+	assert.Equal(t, "food-1", result.Recommendation.Recommendations[0].SourceID)
+	assert.Equal(t, "food-2", result.Recommendation.Recommendations[1].SourceID)
 	assert.Contains(t, result.Answer, "睡了两个小时")
 	assert.Contains(t, payload, "只睡了两个小时", "what the user said earlier reaches the model")
 	assert.Contains(t, payload, "蒸鸡肉、米饭")
@@ -81,7 +84,8 @@ func TestExplainFallsBackToCardReasonsWhenModelIsDown(t *testing.T) {
 	result := newCampusDietAgentTestService(repo, server.URL).runCampusDietAgent(context.Background(), state)
 	assert.False(t, result.AgentUsed)
 	assert.Equal(t, "explained_from_card", result.FallbackReason)
-	assert.Empty(t, result.Recommendation.Recommendations, "no new meals when the model fails either")
+	require.Len(t, result.Recommendation.Recommendations, 2, "the same two meals, no new ones, when the model fails either")
+	assert.Equal(t, "food-1", result.Recommendation.Recommendations[0].SourceID)
 	assert.Empty(t, repo.campusSearchFilters)
 	assert.Contains(t, result.Answer, "蒸鸡肉、米饭：蛋白质补到今天还差的一半")
 	assert.Contains(t, result.Answer, "番茄牛腩面：碳水足")
@@ -123,4 +127,11 @@ func TestMealLocationsAnswerNamesEachPlaceOnce(t *testing.T) {
 	assert.Contains(t, answer, "手擀面、鸡胸肉：清华大学 · 紫荆园 · 4F · 健康轻食")
 	assert.Contains(t, answer, "小白菜：清华大学 · 紫荆园 · 4F（具体窗口尚未收录）")
 	assert.Contains(t, answer, "牛肉饭：海淀区成府路 28 号")
+}
+
+func TestExplanationWithItsCardsStaysFree(t *testing.T) {
+	result := &CampusDietAgentResult{AgentUsed: true, Recommendation: DietRecommendationResult{ExplainsPrevious: true, Recommendations: explainTestCard().Recommendations}}
+	credits, status, _ := (&StatsService{}).chargeCampusDietAgent(context.Background(), "user-1", "s1", result, false, campusDietAgentMealContext{})
+	assert.Zero(t, credits)
+	assert.Equal(t, "free_database_fallback", status)
 }
