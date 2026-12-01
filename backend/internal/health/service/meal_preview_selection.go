@@ -196,6 +196,10 @@ const dietMealSelectionPolicyVersion = "foodlink-meal-selection-v3.3"
 // Hard constraints are applied before this point and are never relaxed for variety.
 const mealHealthShortlistTolerance = 5.0
 
+// mealHealthFillGap is how far below the first choice a further option may fit: beyond it
+// the option would only fill the card.
+const mealHealthFillGap = 20.0
+
 func selectHealthBoundedMeals(eligible []groundedMeal, limit int) []groundedMeal {
 	chosen := []groundedMeal{}
 	for len(chosen) < limit {

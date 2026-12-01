@@ -387,8 +387,8 @@ func (s *StatsService) hybridMealRecommendation(ctx context.Context, state *camp
 		}
 		eligible = append(eligible, meal)
 	}
-	// With about-as-good meals close by, the ones far away are not offered.
-	eligible, _ = mealDropDetours(state, eligible)
+	// Reach comes first: options come from the nearest distance tier that holds a choice.
+	eligible, _, reachTier := mealKeepNearestTier(state, eligible)
 	// A dish shown on the last few days rests while enough others remain.
 	if !verify && selectedID == "" {
 		eligible = mealDropRecentlyShown(state, eligible)
@@ -518,7 +518,11 @@ func (s *StatsService) hybridMealRecommendation(ctx context.Context, state *camp
 				offered = append(offered, c)
 			}
 		}
-		if result.VenueNotice = mealClosedNotice(state, mealClosedVenueSummary(state, retrieved), offered); result.VenueNotice != "" {
+		result.VenueNotice = mealClosedNotice(state, mealClosedVenueSummary(state, retrieved), offered)
+		if result.VenueNotice == "" && len(offered) > 0 {
+			result.VenueNotice = mealReachNotice(state, reachTier)
+		}
+		if result.VenueNotice != "" {
 			result.DataNotes = append(result.DataNotes, result.VenueNotice)
 		}
 	}

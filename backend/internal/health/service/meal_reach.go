@@ -64,51 +64,73 @@ func mealOwnSchoolBonus(state *campusDietAgentRunState, c DietRecommendationCand
 	return 5
 }
 
-const (
-	// mealNearbyKM is close enough to count as "just here" when judging a detour.
-	mealNearbyKM = 1.5
-	// mealDetourKM is too far to offer while about-as-good options are nearby.
-	mealDetourKM = 2.5
-)
-
 // "远一点也行", "打车去": the user accepts a longer trip.
 var mealAcceptsFarVenues = regexp.MustCompile(`远(?:一)?点(?:也|都)?(?:行|可以|没关系|无所谓)|不怕远|远的也|可以远|打车|开车|骑车|骑行`)
 
-// mealDropDetours removes options more than mealDetourKM away when at least two different
-// options within mealNearbyKM are about as good (within mealModelPickTolerance health
-// points). Real-model replay 2026-11-26: the chat picked porridge 4.8, 4.0 and 3.0 km away
-// although two shops within 1.5 km sold much the same. Delivery, a place the user named and
-// a user who accepts a longer trip are left alone. The second result names what was removed.
-func mealDropDetours(state *campusDietAgentRunState, pool []groundedMeal) ([]groundedMeal, map[string]bool) {
+// Reach comes before nutrition. 2026-12-02 06:38 near 清华 the breakfast card offered
+// "粥 + 茶叶蛋 + 豆浆" at 中国农业大学, 3.1 and 4.8 km away, although 18 breakfasts were on
+// record within 1.5 km: the far combinations scored 98–100 on health fit against 74–85
+// nearby, and the reach discount and the detour rule only helped when the scores were close.
+// Options are now taken from the nearest distance tier that holds a real choice; the health
+// fit ranks within that tier and never reaches past it.
+var mealReachTiersKM = []float64{1.5, 3, 5}
+
+// mealReachTierOptions is how many different meals a tier needs before the search stops there.
+const mealReachTierOptions = 2
+
+// mealKeepNearestTier keeps the located options of the nearest tier that holds at least
+// mealReachTierOptions different meals and drops the ones farther away. The user's own past
+// meals and options without a distance always stay. tierKM is the tier used: 0 when nothing
+// is located or the rule does not apply (delivery, a place the user named, a user who
+// accepts a longer trip), the widest tier when no tier holds a choice (nothing is dropped).
+func mealKeepNearestTier(state *campusDietAgentRunState, pool []groundedMeal) (kept []groundedMeal, dropped map[string]bool, tierKM float64) {
 	if state == nil || state.Constraints.Scene == "takeout" || state.Constraints.CanteenName != "" || len(state.ExplicitSchools) > 0 || mealAcceptsFarVenues.MatchString(state.Question) {
-		return pool, nil
+		return pool, nil, 0
 	}
-	detours := map[string]bool{}
-	for _, far := range pool {
-		km := far.candidate.DistanceKM
-		if far.candidate.Source == "food_record" || km == nil || *km <= mealDetourKM || !far.evaluation.Feasible {
-			continue
-		}
-		near := map[string]bool{}
+	located := func(m groundedMeal) bool {
+		return m.candidate.Source != "food_record" && m.candidate.DistanceKM != nil && m.evaluation.Feasible
+	}
+	hasLocated := false
+	for _, m := range pool {
+		hasLocated = hasLocated || located(m)
+	}
+	if !hasLocated {
+		return pool, nil, 0
+	}
+	widest := mealReachTiersKM[len(mealReachTiersKM)-1]
+	for _, tier := range mealReachTiersKM {
+		meals := map[string]bool{}
 		for _, m := range pool {
-			d := m.candidate.DistanceKM
-			if m.candidate.Source != "food_record" && m.evaluation.Feasible && d != nil && *d <= mealNearbyKM &&
-				m.evaluation.Scores.HealthFit >= far.evaluation.Scores.HealthFit-mealModelPickTolerance {
-				near[mealFingerprint(m.candidate)] = true
+			if located(m) && *m.candidate.DistanceKM <= tier {
+				meals[mealFingerprint(m.candidate)] = true
 			}
 		}
-		if len(near) >= 2 {
-			detours[far.candidate.SourceID] = true
+		if len(meals) < mealReachTierOptions || tier == widest {
+			continue
 		}
-	}
-	if len(detours) == 0 {
-		return pool, nil
-	}
-	kept := make([]groundedMeal, 0, len(pool))
-	for _, m := range pool {
-		if !detours[m.candidate.SourceID] {
+		dropped = map[string]bool{}
+		for _, m := range pool {
+			if located(m) && *m.candidate.DistanceKM > tier {
+				dropped[m.candidate.SourceID] = true
+				continue
+			}
 			kept = append(kept, m)
 		}
+		return kept, dropped, tier
 	}
-	return kept, detours
+	return pool, nil, widest
+}
+
+// mealReachNotice tells the user that the options are not all within walking range.
+func mealReachNotice(state *campusDietAgentRunState, tierKM float64) string {
+	if tierKM <= mealReachTiersKM[0] {
+		return ""
+	}
+	return "步行范围内收录的" + mealTypeLabel(mealClosedMealType(state)) + "不多，有的要走远一些。"
+}
+
+// mealDropDetours is mealKeepNearestTier for callers that only need what was removed.
+func mealDropDetours(state *campusDietAgentRunState, pool []groundedMeal) ([]groundedMeal, map[string]bool) {
+	kept, dropped, _ := mealKeepNearestTier(state, pool)
+	return kept, dropped
 }

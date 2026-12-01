@@ -2,6 +2,7 @@ package service
 
 import (
 	"math"
+	"slices"
 	"strings"
 	"time"
 )
@@ -155,6 +156,13 @@ func mealSelectionRound(eligible, chosen []groundedMeal) []groundedMeal {
 			continue
 		}
 		pool = append(pool, m)
+	}
+	// No filler: once a meal is chosen, one that fits far worse is not added to make three
+	// (replay of 2026-11-24 20:50: the third option had a health fit of 27 beside 70 and 74).
+	// The user's own past meal is the honest third option instead.
+	if len(chosen) > 0 && chosen[0].candidate.Source != "food_record" {
+		floor := mealReachFit(chosen[0]) - mealHealthFillGap
+		pool = slices.DeleteFunc(pool, func(m groundedMeal) bool { return mealReachFit(m) < floor })
 	}
 	if len(pool) == 0 {
 		pool = history
