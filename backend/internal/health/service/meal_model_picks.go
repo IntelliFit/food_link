@@ -13,9 +13,11 @@ import (
 const mealModelPickTolerance = 10.0
 
 // acceptNearBestPicks keeps the model's picks that are feasible, near-best, not a repeat of
-// a recently shown dish while fresh near-best options exist, not the same dish twice, and not
-// a third option of one kind when another kind is near-best too. The rest are rejected and
-// are replaced by the engine one by one, never the whole answer.
+// a recently shown dish while fresh near-best options exist, not the same dish twice, not a
+// second past meal, and not a third option of one kind of staple or of one source (past
+// meals, canteens, shops) when another is near-best too. A past meal, a canteen dish and a
+// shop dish are picks alike. The rest are rejected and are replaced by the engine one by one,
+// never the whole answer.
 func acceptNearBestPicks(pool []groundedMeal, ids []string, limit int) (kept []groundedMeal, rejected []string, why map[string]string) {
 	why = map[string]string{}
 	byID := map[string]groundedMeal{}
@@ -28,17 +30,20 @@ func acceptNearBestPicks(pool []groundedMeal, ids []string, limit int) (kept []g
 		best = math.Max(best, mealReachFit(m))
 	}
 	floor := best - mealModelPickTolerance
-	freshInBand, kinds := false, map[string]bool{}
+	freshInBand, kinds, sources := false, map[string]bool{}, map[string]bool{}
 	for _, m := range byID {
 		if mealReachFit(m) >= floor {
 			freshInBand = freshInBand || !m.recentRepeat
 			kinds[mealStapleKind(m.candidate)] = true
+			sources[mealCandidateSourceKind(m.candidate)] = true
 		}
 	}
-	seen, perKind := map[string]bool{}, map[string]int{}
+	seen, perKind, perSource, pastKept := map[string]bool{}, map[string]int{}, map[string]int{}, false
 	for _, id := range ids {
 		m, ok := byID[id]
 		kind := mealStapleKind(m.candidate)
+		source := mealCandidateSourceKind(m.candidate)
+		past := m.candidate.Source == "food_record"
 		reason := ""
 		switch {
 		case !ok:
@@ -49,10 +54,14 @@ func acceptNearBestPicks(pool []groundedMeal, ids []string, limit int) (kept []g
 			reason = "营养上明显不如其他可选的"
 		case m.recentRepeat && freshInBand:
 			reason = "最近刚推荐过，有新的同样合适的选择"
+		case past && pastKept:
+			reason = "吃过的餐已经选了一份"
 		case seen[mealFingerprint(m.candidate)] || mealSharesMainDish(m.candidate, kept):
 			reason = "和已选的是同一道菜"
 		case perKind[kind] >= 2 && len(kinds) > 1:
 			reason = "同一类主食已经选了两份"
+		case perSource[source] >= 2 && len(sources) > 1:
+			reason = mealThirdOfOneSource(source, sources)
 		}
 		if reason != "" {
 			rejected = append(rejected, id)
@@ -61,6 +70,8 @@ func acceptNearBestPicks(pool []groundedMeal, ids []string, limit int) (kept []g
 		}
 		seen[mealFingerprint(m.candidate)] = true
 		perKind[kind]++
+		perSource[source]++
+		pastKept = pastKept || past
 		kept = append(kept, m)
 	}
 	return kept, rejected, why
@@ -109,20 +120,32 @@ func mealStapleKind(c DietRecommendationCandidate) string {
 	return family
 }
 
-// fillModelPicks completes the kept picks with the engine's choices, in the engine's order.
+// fillModelPicks completes the kept picks with the engine's choices, in the engine's order;
+// a choice from a source that the picks do not show yet goes first (chat replay 2026-12-02:
+// two canteen dishes kept, and the fill was a third canteen dish beside a past meal and a
+// restaurant dish that fitted as well).
 func fillModelPicks(kept, engine []groundedMeal, limit int) []groundedMeal {
 	out := append([]groundedMeal(nil), kept...)
-	for _, m := range engine {
-		if len(out) >= limit {
-			break
+	for _, newSource := range []bool{true, false} {
+		shown := map[string]bool{}
+		for _, m := range out {
+			shown[mealCandidateSourceKind(m.candidate)] = true
 		}
-		duplicate := mealSharesMainDish(m.candidate, out)
-		for _, have := range out {
-			duplicate = duplicate || have.candidate.SourceID == m.candidate.SourceID || mealFingerprint(have.candidate) == mealFingerprint(m.candidate) ||
-				have.candidate.Source == "food_record" && m.candidate.Source == "food_record" // at most one past meal
-		}
-		if !duplicate {
-			out = append(out, m)
+		for _, m := range engine {
+			if len(out) >= limit {
+				break
+			}
+			if shown[mealCandidateSourceKind(m.candidate)] == newSource {
+				continue
+			}
+			duplicate := mealSharesMainDish(m.candidate, out)
+			for _, have := range out {
+				duplicate = duplicate || have.candidate.SourceID == m.candidate.SourceID || mealFingerprint(have.candidate) == mealFingerprint(m.candidate) ||
+					have.candidate.Source == "food_record" && m.candidate.Source == "food_record" // at most one past meal
+			}
+			if !duplicate {
+				out = append(out, m)
+			}
 		}
 	}
 	return out
@@ -172,13 +195,23 @@ func mealPickRepairRequest(state *campusDietAgentRunState, pool []groundedMeal, 
 		}
 		parts = append(parts, "「"+name+"」"+why[id])
 	}
+	// Sources that the kept picks do not show yet are offered first; a second past meal and a
+	// third pick of one source are not offered, they would be turned down again.
+	shown := map[string]int{}
+	for _, m := range kept {
+		shown[mealCandidateSourceKind(m.candidate)]++
+	}
 	alternatives := []string{}
-	for _, m := range pool {
-		c := m.candidate
-		if len(alternatives) >= 8 || !m.evaluation.Feasible || mealReachFit(m) < best-mealModelPickTolerance || taken[c.SourceID] || taken[mealFingerprint(c)] {
-			continue
+	for _, newSource := range []bool{true, false} {
+		for _, m := range pool {
+			c := m.candidate
+			source := mealCandidateSourceKind(c)
+			if len(alternatives) >= 8 || (shown[source] == 0) != newSource || shown[source] >= 2 || source == "history" && shown[source] > 0 ||
+				!m.evaluation.Feasible || mealReachFit(m) < best-mealModelPickTolerance || taken[c.SourceID] || taken[mealFingerprint(c)] {
+				continue
+			}
+			alternatives = append(alternatives, c.SourceID+"「"+c.Title+"」"+mealVenueCore(c))
 		}
-		alternatives = append(alternatives, c.SourceID+"「"+c.Title+"」"+mealVenueCore(c))
 	}
 	request := "这些选择需要换掉：" + strings.Join(parts, "；") + "。保留其余选择，"
 	if len(alternatives) > 0 {

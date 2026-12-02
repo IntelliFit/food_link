@@ -203,32 +203,37 @@ const mealHealthFillGap = 20.0
 func selectHealthBoundedMeals(eligible []groundedMeal, limit int) []groundedMeal {
 	chosen := []groundedMeal{}
 	for len(chosen) < limit {
-		pool := mealSelectionRound(eligible, chosen)
-		if len(pool) == 0 {
+		meal, ok := mealBestOfRound(eligible, chosen)
+		if !ok {
 			break
 		}
-		best, bestScore := -1, math.Inf(-1)
-		for i, meal := range pool {
-			score := meal.score
-			for _, prior := range chosen {
-				if family := mealCandidateFamily(meal.candidate); family != "" && family == mealCandidateFamily(prior.candidate) {
-					score -= 14
-				}
-				if venue := mealSelectionVenue(meal.candidate); venue != "" && venue == mealSelectionVenue(prior.candidate) {
-					score -= 8
-				}
-			}
-			if best < 0 || score > bestScore || score == bestScore && dietDecisionBetter(meal.evaluation, pool[best].evaluation, 0, 0) {
-				best, bestScore = i, score
-			}
-		}
-		if best < 0 {
-			break
-		}
-		meal := pool[best]
 		chosen = append(chosen, meal)
 	}
 	return chosen
+}
+
+// mealBestOfRound is the rule picker's choice for the next place on the card.
+func mealBestOfRound(eligible, chosen []groundedMeal) (groundedMeal, bool) {
+	pool := mealSelectionRound(eligible, chosen)
+	best, bestScore := -1, math.Inf(-1)
+	for i, meal := range pool {
+		score := meal.score
+		for _, prior := range chosen {
+			if family := mealCandidateFamily(meal.candidate); family != "" && family == mealCandidateFamily(prior.candidate) {
+				score -= 14
+			}
+			if venue := mealSelectionVenue(meal.candidate); venue != "" && venue == mealSelectionVenue(prior.candidate) {
+				score -= 8
+			}
+		}
+		if best < 0 || score > bestScore || score == bestScore && dietDecisionBetter(meal.evaluation, pool[best].evaluation, 0, 0) {
+			best, bestScore = i, score
+		}
+	}
+	if best < 0 {
+		return groundedMeal{}, false
+	}
+	return pool[best], true
 }
 
 func mealSelectionVenue(c DietRecommendationCandidate) string {

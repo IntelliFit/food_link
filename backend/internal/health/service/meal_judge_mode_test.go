@@ -75,7 +75,7 @@ func TestMealJudgeBackgroundWaitsLongerThanInline(t *testing.T) {
 	background := &DietRecommendationResult{}
 	chosen := svc.arbitratePreviewMeals(context.Background(), &campusDietAgentRunState{UserID: "u1", IsHomePreview: true, JudgeMode: mealJudgeModeBackground}, judgePool(), background)
 	require.Equal(t, "model_validated", background.SelectionAudit.Method)
-	assert.Equal(t, []string{"b", "a"}, pickIDs(chosen))
+	assert.Equal(t, []string{"b", "a", "c"}, pickIDs(chosen), "the model's two picks in its order; the rules complete the card")
 	assert.False(t, background.JudgePending)
 }
 

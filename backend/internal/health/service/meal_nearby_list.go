@@ -12,7 +12,8 @@ const (
 	mealNearbyListMax = 40
 	// mealNearbyListPerVenue keeps one large canteen from filling the list.
 	mealNearbyListPerVenue = 3
-	// mealNearbyListHistory is how many of the user's own past meals close the list.
+	// mealNearbyListHistory is how many of the user's own past meals close the list; they
+	// take at most a quarter of it.
 	mealNearbyListHistory = 5
 )
 
@@ -54,6 +55,9 @@ func mealNearbyList(eligible []groundedMeal, limit int) []groundedMeal {
 		return a.candidate.SourceID < b.candidate.SourceID
 	})
 	sort.SliceStable(history, func(i, j int) bool { return history[i].score > history[j].score })
+	// Places leave room for the past meals that close the list: near 清华 a list of 30 was
+	// full of canteen and shop dishes before the first past meal was reached (2026-12-02).
+	places := limit - min(len(history), mealNearbyListHistory, limit/4)
 	out, seen, perVenue := []groundedMeal{}, map[string]bool{}, map[string]int{}
 	for _, m := range catalog {
 		venue := mealSelectionVenue(m.candidate)
@@ -61,7 +65,7 @@ func mealNearbyList(eligible []groundedMeal, limit int) []groundedMeal {
 			venue = m.candidate.SourceID
 		}
 		fingerprint := mealFingerprint(m.candidate)
-		if len(out) >= limit || seen[fingerprint] || perVenue[venue] >= mealNearbyListPerVenue {
+		if len(out) >= places || seen[fingerprint] || perVenue[venue] >= mealNearbyListPerVenue {
 			continue
 		}
 		seen[fingerprint] = true

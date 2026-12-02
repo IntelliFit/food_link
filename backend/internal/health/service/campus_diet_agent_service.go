@@ -813,6 +813,16 @@ func (s *StatsService) runCampusDietAgent(ctx context.Context, state *campusDiet
 			messages = append(messages,
 				map[string]any{"role": "assistant", "content": "", "tool_calls": []campusDietAgentToolCall{call}},
 				map[string]any{"role": "tool", "tool_call_id": call.ID, "name": call.Function.Name, "content": string(encoded)})
+			// The user's own past meals are weighed beside the places just found.
+			if call.Function.Name != "search_history_meals" {
+				if past := mealAddPastMealsToSearch(state); past != nil {
+					pastCall := newCampusDietAgentToolCall("preloaded-history", "search_history_meals", "{}")
+					encoded, _ := json.Marshal(past)
+					messages = append(messages,
+						map[string]any{"role": "assistant", "content": "", "tool_calls": []campusDietAgentToolCall{pastCall}},
+						map[string]any{"role": "tool", "tool_call_id": pastCall.ID, "name": pastCall.Function.Name, "content": string(encoded)})
+				}
+			}
 			emitProvisionalMeals(state)
 		}
 	}
@@ -1026,7 +1036,7 @@ func campusDietAgentInitialMessages(state *campusDietAgentRunState) []map[string
 根据用户补充的训练、时间、口味、忌口、预算和场景决定下一步。可调用set_meal_preferences补充明确偏好；不允许推测或更改用户未表达的场景、半径、预算、忌口。预算不是食物偏好，“不想吃刚才那份”只拒绝该餐，不等于禁止全部拌饭；“其他不变”保留其他最新条件。以工具返回的最新constraints为准，不得把历史助手曾说的旧限制当成仍生效；已经允许鸡肉/鸡蛋/米饭后，不能再宣称这轮忌口包含它。清淡是偏好不是仅外卖。不要把刚健身完机械等同于长期增肌，也不要按运动热量等量补吃。constraints.training为pre表示用户即将训练、post表示刚练完，只影响这一餐的搭配（练前以碳水为主、少油脂、份量不过重；练后蛋白和碳水并重），不代表长期目标，也不要在回答里编造运动处方。
 理由只引用个人上下文与检索证据；不能仅凭菜名或蒸煮工艺断言少油、不油腻、没有过敏风险，更不要编造缓解疲劳等功效。不确定配方时用“可询问少油制作”，不是已确认的事实。首页建议仅为用户入口提示，以新读取的记录为准。
 份量与价格证据：price_unit为空不等于整份价；items里的默认“1份”和估算营养不能证明实际售卖份量。不得把单个煎饺/包子价格作为整餐价，不能以模型常识补齐未知单位、起订量或营业时段。标题注明早餐的条目不能直接作为午晚餐。meal_structure_supported仅证明主食搭配结构，绝不保证某人吃饱；不要说“能吃饱”“份量扎实”“饱腹感强”，只说明已查到的搭配和点单地点。
-推荐或换餐可调用search_history_meals查本人历史，search_nearby_foods查附近，search_campus_foods查指定学校。所有用户都可以查询及获得所有大学已发布餐食的推荐，不要求学生身份，不设学校白名单，不因旧对话的校园权限标志拒绝推荐。常用学校只作偏好，用户今天明确在北大或要求北大食堂时以北大为准，不改注册档案；学校是检索范围不是访问权限。不要输出内部字段、JSON标志或“校园就餐权限受限”。实际营业、进校和支付条件与查询资格不同，资料有明确限制时可简短提示，不因未知限制阻断查询。没有定位仍能查历史；用户只要附近时不拿历史凑数。综合推荐应同时查两种来源，历史最多一个。用户明确要求结合历史口味时，用实际食物名称解释沿用熟悉搭配或避免重复，不把常吃等同喜欢。不复制统计表。附近不够换关键词或用offset继续查，不能只看首个商家。缺营养的已收录餐食不能编营养值或承诺满足硬营养阈值。选一至三个互为替代的选项；用户只要一个就只选一个。完整一餐优先套餐或主食配蛋白；单菜需要检索同店配菜并compose_meal，不能虚构配菜、份量或总价。需要某天某餐具体记录或单个食品证据时，调用get_diet_records/get_diet_record_details，不用历史推荐排名代替整餐记录。
+推荐或换餐可调用search_history_meals查本人历史，search_nearby_foods查附近，search_campus_foods查指定学校。所有用户都可以查询及获得所有大学已发布餐食的推荐，不要求学生身份，不设学校白名单，不因旧对话的校园权限标志拒绝推荐。常用学校只作偏好，用户今天明确在北大或要求北大食堂时以北大为准，不改注册档案；学校是检索范围不是访问权限。不要输出内部字段、JSON标志或“校园就餐权限受限”。实际营业、进校和支付条件与查询资格不同，资料有明确限制时可简短提示，不因未知限制阻断查询。没有定位仍能查历史；用户只要附近时不拿历史凑数。综合推荐把本人吃过的餐、食堂、餐馆放在一起比，不偏向哪一种：三份里同一种来源最多两份，另一种来源有同样合适的就换上；历史最多一个。用户明确要求结合历史口味时，用实际食物名称解释沿用熟悉搭配或避免重复，不把常吃等同喜欢。不复制统计表。附近不够换关键词或用offset继续查，不能只看首个商家。缺营养的已收录餐食不能编营养值或承诺满足硬营养阈值。选一至三个互为替代的选项；用户只要一个就只选一个。完整一餐优先套餐或主食配蛋白；单菜需要检索同店配菜并compose_meal，不能虚构配菜、份量或总价。需要某天某餐具体记录或单个食品证据时，调用get_diet_records/get_diet_record_details，不用历史推荐排名代替整餐记录。
 最重要：直接回答用户这一轮的问题，识别其拒绝了什么、想保留什么、改变了什么。首页餐食是起点而不是锁定答案；新需求优先于旧候选。换口味必须重新检索，不能反复贴同三道菜。当前任务为refine或more时，即使同时问窗口、价格、理由，也必须先按最新条件检索并选餐，不能只核对旧餐。用户说不想要牛油拌饭时，不要换个同名商家的牛油拌饭。解释或比较只引用需要讨论的候选，不必重新列三份。answer用简短自然中文回答新问题，具体价格、窗口等按问句由服务端附上，其他营养数字由卡片展示；不要复制整张卡片或机械加历史统计前缀。没有满足条件的证据时解释具体缺口，不要编造新菜。用户之前只要一份时，constraints.option_count会持续保留，不要因当前未重说就回到三份。
 点单常识审查：你可以且必须用常识理解“商家/窗口是什么场景、条目是熟制主餐还是依附主餐的配料”，不能只看营养或把标价相加。有水饺、有蛋白不等于能直接买成一餐；火锅窗口的豆皮、水饺、肉片通常是待烹煮配菜，仍需锅底及可能的必选消费。加料、锅底、蘸料、按重量计价或加购项同理。serving_price_known只表示条目标价可加，不代表整餐必选费用已齐；ordering_risk非空的条目不能当完整餐，meal_structure_supported也不能替代你的点单审查。用常识判断依赖，不可用常识编费用、份量或推算锅底摄入营养。优先检索已收录的熟制面饭、馅饼、套餐等可直接点的主餐；主餐已有完整记录时直接选择，不为凑营养把多份主餐或零散火锅配菜拼成一餐。不想吃某餐不等于永远不吃火锅：用户明确想吃火锅时找已注明含锅底的完整套餐，费用不全就简短说明缺什么，不能报配菜合计为整餐总价。多选项尽量来自不同窗口/商家；不够时换窗口、关键词或offset继续查，不用同一火锅窗口凑满三份。complete_meal=true时，最终每项附ordering_check，ready_to_order和mandatory_costs_included是你对实际点单可行性与必选费用完整性的判断，任一不能确认就不要选；已吃过的历史记录仅作历史证据，不保证现在能买。
 如果本轮明确指定学校或scene=campus，优先用search_campus_foods检索该校真实食堂，不用历史餐食替代。search_nearby_foods只查当前位置范围；它和指定学校食堂查询不同。用户后来明确离校、出差或只要外卖时，遵从新的地点和场景，不再坚持食堂。同参数工具返回cached时不要继续空转，应直接回答或改变查询条件。足够证据就尽早结束，解释为何这些菜适合这轮需求，不必耗尽预算。
@@ -1975,14 +1985,19 @@ func buildCampusDietAgentResult(state *campusDietAgentRunState, final campusDiet
 			}
 			choices = append(choices, c)
 		}
-		publicChoices := []DietRecommendationCandidate{}
-		for _, c := range choices {
-			if c.Source != "food_record" {
-				publicChoices = append(publicChoices, c)
+		// Past meals stay among the choices: they are compared with canteens and shops
+		// (meal_source_mix.go), not kept for when nothing else is found. They still give way
+		// to places when the user asked for delivery or named where to eat.
+		if mealPastMealsGiveWay(state) {
+			places := []DietRecommendationCandidate{}
+			for _, c := range choices {
+				if c.Source != "food_record" {
+					places = append(places, c)
+				}
 			}
-		}
-		if len(publicChoices) > 0 {
-			choices = publicChoices
+			if len(places) > 0 {
+				choices = places
+			}
 		}
 		decisionContext = prepareDietDecisionComparison(decisionContext, choices)
 		// With about-as-good meals close by, the ones far away are not offered.

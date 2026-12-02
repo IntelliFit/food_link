@@ -2,7 +2,6 @@ package service
 
 import (
 	"math"
-	"slices"
 	"strings"
 	"time"
 )
@@ -136,49 +135,63 @@ func applyMealVarietyContext(state *campusDietAgentRunState, pool []groundedMeal
 // health anchor is fixed before removing recent dishes, so variety cannot chain
 // its way down to increasingly worse meals. Explicitly selected dishes/facts
 // bypass this recommendation-only policy at their existing entry points.
+//
+// The user's own past meals, canteens and shops are one pool: see meal_source_mix.go.
 func mealSelectionRound(eligible, chosen []groundedMeal) []groundedMeal {
-	seen := map[string]bool{}
-	historyChosen := false
+	seen, sources, venues := map[string]bool{}, map[string]bool{}, map[string]bool{}
+	// No filler: once a place to eat is chosen, an option that fits far worse is not added to
+	// make three (replay of 2026-11-24 20:50: the third option had a health fit of 27 beside
+	// 70 and 74). A past meal in first place sets no floor: the places to eat that follow it
+	// are measured against each other.
+	floor := math.Inf(-1)
 	for _, m := range chosen {
 		seen[mealFingerprint(m.candidate)] = true
-		historyChosen = historyChosen || m.candidate.Source == "food_record"
+		sources[mealCandidateSourceKind(m.candidate)] = true
+		if venue := mealSelectionVenue(m.candidate); venue != "" {
+			venues[venue] = true
+		}
+		if math.IsInf(floor, -1) && m.candidate.Source != "food_record" {
+			floor = mealReachFit(m) - mealHealthFillGap
+		}
 	}
-	pool, history := []groundedMeal{}, []groundedMeal{}
-	maxHealth := math.Inf(-1)
+	pool, pastBelow := []groundedMeal{}, []groundedMeal{}
 	for _, m := range eligible {
 		if !m.evaluation.Feasible || seen[mealFingerprint(m.candidate)] {
 			continue
 		}
-		if m.candidate.Source == "food_record" {
-			if !historyChosen {
-				history = append(history, m)
+		past := m.candidate.Source == "food_record"
+		if past && sources["history"] {
+			continue // one past meal on a card
+		}
+		if mealReachFit(m) < floor {
+			if past {
+				pastBelow = append(pastBelow, m)
 			}
 			continue
 		}
 		pool = append(pool, m)
 	}
-	// No filler: once a meal is chosen, one that fits far worse is not added to make three
-	// (replay of 2026-11-24 20:50: the third option had a health fit of 27 beside 70 and 74).
-	// The user's own past meal is the honest third option instead.
-	if len(chosen) > 0 && chosen[0].candidate.Source != "food_record" {
-		floor := mealReachFit(chosen[0]) - mealHealthFillGap
-		pool = slices.DeleteFunc(pool, func(m groundedMeal) bool { return mealReachFit(m) < floor })
-	}
+	// With nothing else left, the user's own past meal is the honest last option.
 	if len(pool) == 0 {
-		pool = history
+		pool = pastBelow
 	}
+	pool = mealPreferNewSource(pool, sources)
 	// Options are compared on the reach-adjusted fit, so a dish far away must be clearly
 	// better, not marginally better, to keep nearer dishes out of the round.
+	maxHealth := math.Inf(-1)
 	for _, m := range pool {
 		maxHealth = math.Max(maxHealth, mealReachFit(m))
 	}
 	band := []groundedMeal{}
-	hasFresh := false
 	for _, m := range pool {
 		if mealReachFit(m) >= maxHealth-mealHealthShortlistTolerance {
 			band = append(band, m)
-			hasFresh = hasFresh || !m.recentRepeat
 		}
+	}
+	band = mealPreferNewVenue(band, venues)
+	hasFresh := false
+	for _, m := range band {
+		hasFresh = hasFresh || !m.recentRepeat
 	}
 	varied := []groundedMeal{}
 	minOverlap := math.Inf(1)
