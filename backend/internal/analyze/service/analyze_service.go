@@ -23,6 +23,7 @@ import (
 	"food_link/backend/internal/common/errors"
 	foodrecorddomain "food_link/backend/internal/foodrecord/domain"
 	foodrecordrepo "food_link/backend/internal/foodrecord/repo"
+	"food_link/backend/pkg/llmrelay"
 	"food_link/backend/pkg/logger"
 	"food_link/backend/pkg/metrics"
 	"food_link/backend/pkg/storage"
@@ -328,6 +329,9 @@ func geminiRouteName(model, upstream string) string {
 	}
 	if model == precisionGeminiFlashModel {
 		return openLuxPrecisionGeminiRoute
+	}
+	if model != gemini3FlashModel && model != "" {
+		return upstream + ":" + model
 	}
 	return openLuxGemini3Route
 }
@@ -2999,6 +3003,12 @@ func (s *AnalyzeService) Analyze(ctx context.Context, userID string, input Analy
 			fallbackParent, fallbackTimeout = ctx, ordinaryQwenFallbackTimeout
 		}
 		fallbackCtx, fallbackCancel := context.WithTimeout(fallbackParent, fallbackTimeout)
+		if ordinaryGeminiFailed {
+			// The Qwen key points at Wanjie, whose relay would first spend part of
+			// these 30s on OpenLux and A6, the channels that just failed
+			// (2026-12-01). Go to Wanjie directly.
+			fallbackCtx = llmrelay.WithDirect(fallbackCtx)
+		}
 		fallbackCall := newAnalyzeWithImagesWithoutThinkingModelCall(s.dashscopeClient, prompt, imageURLs, qwen38FlashModel)
 		fallbackParsed, fallbackErr := analyzeWithJSONParseRetryPolicy(fallbackCtx, "food_image_fallback", "qwen", qwen38FlashModel, postprocessRetryPolicy, fallbackCall)
 		fallbackCancel()

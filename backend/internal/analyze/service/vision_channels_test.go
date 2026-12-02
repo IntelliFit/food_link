@@ -25,6 +25,8 @@ type channelFixture struct {
 	calls    atomic.Int32
 	args     chan channelCallArgs
 	canceled chan struct{}
+	// byModel, when set, decides the answer per requested model.
+	byModel func(model string) (map[string]any, error)
 }
 
 func (f *channelFixture) Analyze(ctx context.Context, prompt, image string) (map[string]any, error) {
@@ -45,6 +47,9 @@ func (f *channelFixture) AnalyzeWithImagesAndTemperatureModel(ctx context.Contex
 		}
 		return nil, ctx.Err()
 	case <-timer.C:
+		if f.byModel != nil {
+			return f.byModel(model)
+		}
 		data, _ := json.Marshal(f.result)
 		var out map[string]any
 		_ = json.Unmarshal(data, &out)

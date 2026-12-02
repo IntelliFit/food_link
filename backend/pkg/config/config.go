@@ -213,6 +213,19 @@ type VisionRoutingConfig struct {
 	PrecisionFlow                 string `mapstructure:"precision_flow"`
 	PrecisionOrdinaryModel        string `mapstructure:"precision_ordinary_model"`
 	PrecisionOrdinaryHedgeSeconds int    `mapstructure:"precision_ordinary_hedge_seconds"`
+	// LastResortSilenceSeconds is how long the newest channel of an ordinary
+	// photo may stay silent before Wanjie starts beside it; 0 uses the built-in
+	// 25 s, and response_wait_seconds or more turns it off (Wanjie only after
+	// every other channel has finished).
+	LastResortSilenceSeconds int `mapstructure:"last_resort_silence_seconds"`
+	// OrdinaryChannelOrder ranks the cheaper relays for ordinary photos and
+	// text, e.g. "a6,openlux" (default) or "openlux,a6". Wanjie stays the last
+	// resort either way, and a channel that fails or turns slow moves back.
+	OrdinaryChannelOrder string `mapstructure:"ordinary_channel_order"`
+	// OrdinaryBackupModel is tried on the same relays after the ordinary model,
+	// so one model going down does not fail the photo. Empty means
+	// gemini-3.5-flash; "off" disables it.
+	OrdinaryBackupModel string `mapstructure:"ordinary_backup_model"`
 }
 
 type AppAuthConfig struct {

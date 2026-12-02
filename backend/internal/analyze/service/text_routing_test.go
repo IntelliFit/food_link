@@ -41,7 +41,8 @@ func TestAnalyzeTextDefaultsToFastestGeminiChannel(t *testing.T) {
 	result, err := s.AnalyzeText(standardVisionCtx(), "", AnalyzeInput{Text: "200g五花肉"})
 	require.NoError(t, err)
 	require.Equal(t, gemini3FlashModel, result["model_name"])
-	require.EqualValues(t, 1, c.openlux.calls.Load())
+	require.EqualValues(t, 1, c.a6.calls.Load(), "A6 leads ordinary analysis since 2026-12-02")
+	require.Zero(t, c.openlux.calls.Load())
 	require.Zero(t, c.wanjie.calls.Load())
 	require.Zero(t, qwen.calls, "Qwen is only the fallback")
 	require.InDelta(t, 787.0, numberFromAny(mapFromAny(toItems(result["items"])[0]["nutrients"])["calories"]), 1)
@@ -61,10 +62,10 @@ func TestAnalyzeTextFallsBackToQwenWithoutThinkingWhenGeminiFails(t *testing.T) 
 
 func TestAnalyzeTextHedgesPastImplausibleNutrition(t *testing.T) {
 	c := balancedChannels{
-		wanjie: &channelFixture{result: textFood("芝士夹心饼干", 19, 1, 12, 5)},
+		wanjie:  &channelFixture{result: textFood("芝士夹心饼干", 19, 1, 12, 5)},
+		openlux: &channelFixture{result: textFood("芝士夹心饼干", 19, 1, 12, 5)},
 		// Per-100g values reported as the portion: macros exceed the 19g edible weight.
-		openlux: &channelFixture{result: textFood("芝士夹心饼干", 19, 7, 65, 22)},
-		a6:      &channelFixture{result: textFood("芝士夹心饼干", 19, 1, 12, 5)},
+		a6: &channelFixture{result: textFood("芝士夹心饼干", 19, 7, 65, 22)},
 	}
 	s := newTextRoutingService(t, c, &mockLLMClient{})
 
