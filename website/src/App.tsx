@@ -1,5 +1,4 @@
 import { Routes, Route } from 'react-router-dom'
-import { PageHead } from '@/components/seo/PageHead'
 import { AboutPage } from '@/pages/AboutPage'
 import { AgreementPage } from '@/pages/AgreementPage'
 import { BlogPage } from '@/pages/BlogPage'
@@ -12,9 +11,7 @@ import { DeveloperDocsPage } from '@/pages/DeveloperDocsPage'
 
 function App() {
   return (
-    <>
-      <PageHead />
-      <Routes>
+    <Routes>
       <Route path="/" element={<LandingPage />} />
       <Route path="/share/food-record/:recordId" element={<FoodRecordSharePage />} />
       <Route path="/blog" element={<BlogPage />} />
@@ -24,8 +21,7 @@ function App() {
       <Route path="/developer" element={<DeveloperPage />} />
       <Route path="/developer/docs" element={<DeveloperDocsPage />} />
       <Route path="/developer/console" element={<DeveloperConsolePage />} />
-      </Routes>
-    </>
+    </Routes>
   )
 }
 

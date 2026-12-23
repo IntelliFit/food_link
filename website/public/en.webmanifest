@@ -1,0 +1,11 @@
+{
+  "name": "FoodLink AI Food Scanner",
+  "short_name": "FoodLink",
+  "start_url": "/en",
+  "scope": "/en",
+  "display": "standalone",
+  "background_color": "#fafbf6",
+  "theme_color": "#fafbf6",
+  "lang": "en",
+  "icons": [{ "src": "/brand/foodlink.svg", "type": "image/svg+xml", "sizes": "any" }]
+}

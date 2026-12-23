@@ -1,27 +1,57 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://healthymax.cn/en</loc>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://healthymax.cn" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://healthymax.cn/en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://healthymax.cn" />
+  </url>
+  <url>
+    <loc>https://healthymax.cn/en/product</loc>
+  </url>
+  <url>
+    <loc>https://healthymax.cn/en/about</loc>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://healthymax.cn/about" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://healthymax.cn/en/about" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://healthymax.cn/about" />
+  </url>
+  <url>
+    <loc>https://healthymax.cn/en/contact</loc>
+  </url>
+  <url>
+    <loc>https://healthymax.cn/en/calorie-scanner</loc>
+  </url>
+  <url>
+    <loc>https://healthymax.cn/en/privacy</loc>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://healthymax.cn/privacy" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://healthymax.cn/en/privacy" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://healthymax.cn/privacy" />
+  </url>
   <url>
     <loc>https://healthymax.cn/</loc>
-    <lastmod>2026-06-24</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>1.0</priority>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://healthymax.cn" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://healthymax.cn/en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://healthymax.cn" />
   </url>
   <url>
     <loc>https://healthymax.cn/about</loc>
-    <lastmod>2026-06-24</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://healthymax.cn/about" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://healthymax.cn/en/about" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://healthymax.cn/about" />
   </url>
   <url>
     <loc>https://healthymax.cn/agreement</loc>
-    <lastmod>2026-06-24</lastmod>
-    <changefreq>yearly</changefreq>
-    <priority>0.3</priority>
   </url>
   <url>
     <loc>https://healthymax.cn/privacy</loc>
-    <lastmod>2026-06-24</lastmod>
-    <changefreq>yearly</changefreq>
-    <priority>0.3</priority>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://healthymax.cn/privacy" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://healthymax.cn/en/privacy" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://healthymax.cn/privacy" />
+  </url>
+  <url>
+    <loc>https://healthymax.cn/developer</loc>
+  </url>
+  <url>
+    <loc>https://healthymax.cn/developer/docs</loc>
   </url>
 </urlset>

@@ -1,7 +1,7 @@
 import { brand } from '@/content/brand'
 
 /** 官网 canonical 根域名，部署后可通过 Vite 环境变量覆盖 */
-export const SITE_URL = import.meta.env.VITE_SITE_URL ?? 'https://healthymax.cn'
+export const SITE_URL = (import.meta.env.VITE_SITE_URL || 'https://healthymax.cn').replace(/\/+$/, '')
 export const DEFAULT_OG_IMAGE_PATH = '/images/shouye.jpg'
 
 export const siteSeo = {
@@ -40,7 +40,28 @@ export type PageSeoConfig = {
   imageAlt?: string
 }
 
+function englishPage(path: string, title: string, description: string): PageSeoConfig {
+  return {
+    path, title, description,
+    keywords: 'FoodLink, AI food scanner, photo calorie calculator, macro breakdown',
+    image: SITE_URL + '/images/meals/salmon-1060.webp',
+    imageAlt: 'Grilled salmon, avocado and rice bowl',
+  }
+}
+
 export const pageSeoByPath: Record<string, PageSeoConfig> = {
+  '/en': englishPage('/en', 'FoodLink | AI Food Scanner & Photo Calorie Calculator',
+    'Turn one meal photo into an estimate of calories, protein, carbs and fat. Try the FoodLink scanner in your browser or explore interactive sample meals.'),
+  '/en/product': englishPage('/en/product', 'How the AI Food Scanner Works | FoodLink',
+    'Learn how FoodLink recognizes foods, estimates portions and shows a nutrition breakdown for each ingredient. Adjust the serving size to fit your meal.'),
+  '/en/about': englishPage('/en/about', 'About FoodLink | Our Food & Nutrition Tools',
+    'Meet the Beijing team behind FoodLink and learn why we built a photo scanner for everyday meals.'),
+  '/en/contact': englishPage('/en/contact', 'Contact FoodLink | Support & Partnerships',
+    'Reach the FoodLink team by email for scanner support, product feedback and partnership inquiries.'),
+  '/en/calorie-scanner': englishPage('/en/calorie-scanner', 'Free AI Calorie Scanner from a Photo | FoodLink',
+    'Upload a JPG, PNG or WebP meal photo and review your estimated calories and macros. Try a free guest scan without an account.'),
+  '/en/privacy': englishPage('/en/privacy', 'Web Scanner Privacy | FoodLink',
+    'Read how FoodLink handles meal photos, guest scan limits and optional measurement, and how to contact us about your data.'),
   '/': {
     title: siteSeo.defaultTitle,
     description: siteSeo.defaultDescription,
@@ -135,6 +156,9 @@ export function resolvePageSeo(pathname: string): PageSeoConfig {
   const normalizedPath = normalizePathname(pathname)
   if (normalizedPath.startsWith('/share/food-record/')) {
     return { ...sharePageSeo, path: normalizedPath }
+  }
+  if (normalizedPath.startsWith('/en/') && !pageSeoByPath[normalizedPath]) {
+    return { ...pageSeoByPath['/en'], path: normalizedPath, index: false, title: 'Page not found | FoodLink' }
   }
   return pageSeoByPath[normalizedPath] ?? pageSeoByPath['/']
 }

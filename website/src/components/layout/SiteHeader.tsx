@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { Globe2 } from 'lucide-react'
 import { brand } from '@/content/brand'
 import { mainNav } from '@/content/navigation'
 import { ExperienceButton } from '@/components/ui/ExperienceButton'
@@ -37,7 +38,7 @@ function NavLinks({ compact, className }: { compact?: boolean; className?: strin
     <nav
       className={cn(
         'flex items-center',
-        compact ? 'gap-3 md:gap-4' : 'gap-5 md:gap-8',
+        compact ? 'gap-3 md:gap-4' : 'gap-4 xl:gap-8',
         className,
       )}
       aria-label="主导航"
@@ -62,6 +63,14 @@ function NavLinks({ compact, className }: { compact?: boolean; className?: strin
         ),
       )}
     </nav>
+  )
+}
+
+function EnglishLink() {
+  return (
+    <a href="/en" lang="en" hrefLang="en" aria-label="English" className="inline-flex min-h-[40px] items-center gap-[5px] px-[6px] text-sm font-medium text-foreground hover:text-primary">
+      <Globe2 size={16} className="max-[400px]:hidden" aria-hidden /> EN
+    </a>
   )
 }
 
@@ -175,24 +184,25 @@ export function SiteHeader() {
       {/* 移动端：简洁顶栏 + 折叠菜单 */}
       <div
         className={cn(
-          'pointer-events-auto mx-2 flex h-14 items-center justify-between gap-2 px-2 sm:mx-3 sm:px-3 md:hidden',
+          'pointer-events-auto mx-2 flex h-14 items-center justify-between gap-1 px-1 min-[420px]:px-2 sm:mx-3 sm:px-3 lg:hidden',
           !atTop && 'rounded-3xl bg-primary/10 backdrop-blur-xl',
         )}
         style={morphStyle}
       >
-        <Link to="/#hero" className="flex min-w-0 items-center gap-2">
+        <Link to="/#hero" className="flex min-w-0 items-center gap-1 sm:gap-2">
           <BrandMark />
         </Link>
         <div className="flex shrink-0 items-center gap-1">
+          <EnglishLink />
           <ExperienceButton variant="simple" />
-          <MobileNavMenu />
+          <MobileNavMenu className="max-[420px]:size-[44px]" />
         </div>
       </div>
 
       {/* 桌面端：原有 morph 胶囊顶栏 */}
       <div
         className={cn(
-          'pointer-events-none hidden px-4 md:block md:px-8',
+          'pointer-events-none hidden px-4 lg:block lg:px-8',
         )}
       >
       <div
@@ -244,13 +254,14 @@ export function SiteHeader() {
 
         <div
           ref={ctaRef}
-          className="pointer-events-auto absolute top-1/2 -translate-y-1/2"
+          className="pointer-events-auto absolute top-1/2 flex -translate-y-1/2 items-center gap-[10px]"
           style={{
             left: layout.ctaLeft,
             transitionProperty: morphEnabled ? 'left' : 'none',
             ...morphStyle,
           }}
         >
+          <EnglishLink />
           <ExperienceButton variant="simple" />
         </div>
       </div>

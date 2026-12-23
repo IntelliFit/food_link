@@ -1,0 +1,305 @@
+@import "@fontsource-variable/geist";
+
+.fl {
+  --ink: #142b22;
+  --leaf: #117a49;
+  --muted: #54635b;
+  --line: #dfe5dd;
+  --paper: #fafbf6;
+  --gutter: clamp(24px, 7vw, 120px);
+  min-height: 100svh;
+  color: var(--ink);
+  background: var(--paper);
+  font: 16px/1.5 "Geist Variable", Arial, sans-serif;
+  letter-spacing: -.018em;
+  display: flex;
+  flex-direction: column;
+}
+.fl main { flex: 1 }
+.fl :is(a, button, summary) { cursor: pointer; transition: background .18s, color .18s, border-color .18s, transform .2s }
+.fl :is(a, button, summary):focus-visible { outline: 3px solid #36b47d; outline-offset: 3px }
+.fl :disabled { cursor: default }
+.fl button { letter-spacing: inherit }
+.fl svg { flex-shrink: 0 }
+.fl-wrap { width: min(1200px, 100% - 2 * var(--gutter)); margin-inline: auto }
+.fl-skip { position: fixed; left: 1rem; top: -10rem; background: white; padding: 12px; z-index: 10 }
+.fl-skip:focus { top: 1rem }
+.fl h1, .fl h2, .fl h3 { font-weight: 610; line-height: 1.08; letter-spacing: -.048em }
+.fl h1 { font-size: clamp(52px, 5vw, 72px) }
+.fl h2 { font-size: clamp(30px, 2.7vw, 40px) }
+.fl em { font-family: Georgia, "Times New Roman", serif; color: var(--leaf); font-size: 1.08em; font-weight: 400; letter-spacing: -.058em }
+.fl .fl-btn, .fl-text, .fl-round, .fl-actions, .fl-logo { display: inline-flex; justify-content: center; align-items: center; gap: 10px }
+.fl .fl-btn {
+  background: var(--leaf); color: white; font-weight: 570; font-size: 16px;
+  padding: 0 26px; border: 1px solid transparent; border-radius: 999px; min-height: 56px;
+  white-space: nowrap; text-decoration: none;
+}
+.fl .fl-btn:hover { background: #085e38; transform: translateY(-2px) }
+.fl .fl-btn:active { transform: translateY(0) }
+.fl .fl-btn svg { width: 20px; height: 20px }
+.fl .fl-small { min-height: 44px; padding: 0 21px; font-size: 14px; gap: 8px }
+.fl .fl-small svg { width: 17px; height: 17px }
+.fl .fl-outline { border-color: #cdd6cd; color: var(--ink); background: #ffffff75 }
+.fl .fl-outline:hover, .fl-round:enabled:hover { background: #ecf5ec; border-color: #afc9b6 }
+.fl .fl-text { color: var(--leaf); font-weight: 580; font-size: 16px; min-height: 44px }
+.fl-text:hover { text-decoration: underline; text-underline-offset: 4px }
+.fl-text svg, .fl-round svg { width: 19px; height: 19px }
+.fl .fl-round { border: 1px solid #d8ded7; color: var(--ink); background: white; width: 42px; height: 42px; border-radius: 50% }
+.fl .fl-round:disabled { opacity: .38 }
+.fl-actions { gap: 14px; flex-wrap: wrap }
+.fl .fl-mobile-only { display: none }
+.fl .fl-tools .fl-mobile-only { min-width: 36px; justify-content: center }
+.fl-header { position: relative; z-index: 4 }
+.fl-bar, .fl-bar nav, .fl-tools, .fl-language button, .fl-section-line, .fl-section-line > div, .fl-footer nav, .fl-legal { display: flex; align-items: center }
+.fl-bar, .fl-section-line, .fl-legal { justify-content: space-between }
+.fl-bar { height: 94px; position: relative }
+.fl-logo { font-size: 26px; font-weight: 730; letter-spacing: -.056em; gap: 8px }
+.fl-logo img { width: 37px; height: 37px }
+.fl-bar nav { gap: clamp(24px, 3.1vw, 48px); margin-left: 4%; font-size: 15px; font-weight: 510 }
+.fl-bar nav a { padding: 10px 0; position: relative }
+.fl-bar nav a:hover, .fl-bar nav .active, .fl-footer a:hover, .fl-footer button:hover { color: var(--leaf) }
+.fl-bar nav .active::after { content: ""; height: 2px; background: var(--leaf); position: absolute; bottom: 2px; left: 0; right: 0; border-radius: 99px }
+.fl-tools { gap: 27px; font-size: 14px; font-weight: 550 }
+.fl-language { position: relative }
+.fl-language button, .fl-language a { gap: 7px; min-height: 44px }
+.fl-language div { position: absolute; right: 0; top: 100%; padding: 6px; width: 144px; border: 1px solid var(--line); border-radius: 14px; background: white; box-shadow: 0 12px 40px #12291e12 }
+.fl-language div > * { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 0 12px; border-radius: 9px }
+.fl-language div > *:hover { background: #edf7ee }
+
+.fl-hero { background: radial-gradient(ellipse 36% 63% at 75% 52%, #dcebcbb3, transparent 100%) }
+.fl-hero-inner { display: grid; grid-template-columns: 49% 51%; align-items: center; padding-block: clamp(38px, 4vw, 60px) clamp(80px, 7.1vw, 110px) }
+.fl-copy { padding-bottom: 4px; position: relative; z-index: 1 }
+.fl-badge { display: inline-flex; gap: 8px; align-items: center; font-size: 14px; font-weight: 550; color: #166941; background: #e5f3e6; padding: 7px 14px; border-radius: 30px }
+.fl-copy h1 { margin: 24px 0 26px; font-size: clamp(56px, 6.42vw, 92px); line-height: 1.01; font-weight: 610; letter-spacing: -.069em }
+.fl-copy h1 em { letter-spacing: -.063em }
+.fl-copy p, .fl-split p, .fl-intro p, .fl-article p { font-size: clamp(17px, 1.4vw, 20px); color: var(--muted); line-height: 1.55 }
+.fl-copy p { width: 94%; max-width: 460px; text-wrap: balance }
+.fl-copy .fl-actions { margin-top: 33px }
+.fl-benefits, .fl-benefits span { display: flex; align-items: center }
+.fl-benefits { gap: 24px; margin-top: 21px; font-size: 14px; color: var(--muted) }
+.fl-benefits span { gap: 6px }
+.fl-benefits svg { width: 16px; height: 16px; stroke: var(--leaf); stroke-width: 2.4 }
+.fl-visual { position: relative; display: grid; place-items: center; padding-bottom: 4%; isolation: isolate }
+.fl-bowl { position: relative; width: 82%; aspect-ratio: 1 }
+.fl-bowl > img { width: 100%; height: auto; filter: drop-shadow(6px 17px 15px #4d451c24) drop-shadow(0 4px 3px #35250917) }
+.fl .fl-pin {
+  position: absolute; color: var(--ink); border: 1px solid #fff; background: #fffffff5;
+  z-index: 1; box-shadow: 0 4px 18px #142a1a12,0 2px 4px #142a1a0c;
+  padding: .62em 1em; border-radius: 50px; font-size: clamp(12px, 1.04vw, 15px); font-weight: 620;
+  display: flex; align-items: center; gap: .52em; white-space: nowrap;
+}
+.fl-pin span { font-size: .9em; font-weight: 460; color: var(--muted) }
+.fl-pin:hover { background: #edfff1 }
+.fl-pin i { position: absolute; height: 2px; width: var(--length); background: white; transform-origin: 0 50%; transform: rotate(var(--angle)); box-shadow: 0 1px 3px #0002; top: 70%; left: 8%; z-index: -1; pointer-events: none }
+.fl-pin i::after { content: ""; position: absolute; width: 11px; height: 11px; right: -5px; top: -4.5px; background: white; border-radius: 50%; box-shadow: 0 0 0 5px #fff6,0 1px 4px #0003 }
+.fl-pin-salmon { left: -11%; top: 17%; --angle: 42deg; --length: 8em }
+.fl .fl-pin-salmon i { left: 92% }
+.fl-pin-avocado { right: -10%; top: 9%; --angle: 142deg; --length: 5.8em }
+.fl-pin-rice { right: -9%; top: 56%; --angle: 153deg; --length: 6em }
+.fl-bowl-result { position: absolute; bottom: -3%; width: 76%; max-width: 462px; border-radius: 22px; box-shadow: 0 18px 36px #1e341116, 0 3px 10px #1e341108; text-align: left; background: white }
+.fl-bowl-result:hover { transform: translateY(-4px) }
+.fl-macros { display: flex; align-items: center; justify-content: space-between; padding: 21px 26px; gap: 12px; font-size: 14px; font-weight: 480; line-height: 1.25; font-variant-numeric: tabular-nums }
+.fl-energy { display: flex; align-items: center; gap: 12px; padding-right: 6%; border-right: 1px solid var(--line); color: var(--muted); white-space: nowrap }
+.fl-energy strong { color: var(--ink); font-size: 28px; font-weight: 680; letter-spacing: -.05em }
+.fl-flame { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; color: #e87735; background: #fff1e5 }
+.fl-flame svg { fill: #ff9745; stroke-width: 1.5; width: 25px; height: 25px }
+.fl-macro span { color: var(--muted); font-size: 13px; font-weight: 480; display: flex; align-items: center; gap: 6px; text-transform: capitalize }
+.fl-macro span::before { content: ""; border-radius: 8px; width: 8px; height: 8px; background: var(--dot) }
+.fl-protein { --dot: #43b985 }
+.fl-carbs { --dot: #f5b34c }
+.fl-fat { --dot: #a38ad9 }
+.fl-macro strong { display: block; font-size: 19px; font-weight: 640; margin-top: 4px; letter-spacing: -.036em }
+
+.fl-gallery { padding: 56px 0 68px; background: white }
+.fl-section-line { gap: 20px; margin-bottom: 28px }
+.fl-section-line > div { gap: 10px }
+.fl-track { display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 60px) / 4); gap: 20px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x mandatory; padding: 4px; margin: -4px }
+.fl-track::-webkit-scrollbar { display: none }
+.fl-tile { text-align: left; scroll-snap-align: start; border-radius: 19px }
+.fl-tile div { position: relative; border-radius: 19px; overflow: hidden; aspect-ratio: 1.4; background: #eef0e7 }
+.fl-tile img, .fl-feature img { width: 100%; height: 100%; object-fit: cover; transition: transform .4s ease }
+.fl-tile:hover img, .fl-feature:hover img { transform: scale(1.045) }
+.fl-tile span { display: grid; place-items: center; position: absolute; right: 14px; bottom: 14px; width: 32px; height: 32px; background: #fffc; border-radius: 50% }
+.fl-tile h3 { font-size: 19px; margin: 17px 0 6px; letter-spacing: -.03em }
+.fl-tile p { color: var(--muted); font-size: 15px }
+.fl-faq { padding-block: 92px; display: grid; grid-template-columns: 42% 1fr; gap: 6% }
+.fl-faq h2 { margin-bottom: 12px }
+.fl details { border-bottom: 1px solid var(--line) }
+.fl summary { list-style: none; display: flex; align-items: center; gap: 12px; font-size: 18px; font-weight: 550; padding-block: 20px; justify-content: space-between }
+.fl summary::-webkit-details-marker { display: none }
+.fl-faq details:first-child { border-top: 1px solid var(--line) }
+.fl-faq details[open] svg { transform: rotate(45deg) }
+.fl details p { color: var(--muted); margin-bottom: 20px; line-height: 1.65 }
+.fl-footer { border-top: 1px solid var(--line); background: #f2f5ec; padding: 44px 0 32px }
+.fl-footer nav { gap: 24px; flex-wrap: wrap; font-size: 15px; font-weight: 500 }
+.fl-legal { border-top: 1px solid #dce3d7; padding-top: 23px; gap: 16px; font-size: 13px; color: var(--muted) }
+
+.fl-kicker { color: var(--leaf); font-weight: 650; font-size: 13px; letter-spacing: .105em; text-transform: uppercase }
+.fl-split, .fl-tool, .fl-contact, .fl-article { padding-block: 74px 102px }
+.fl-split { display: grid; grid-template-columns: 1fr 45%; gap: 9%; align-items: center }
+.fl-split h1, .fl-intro h1, .fl-article h1 { margin: 16px 0 22px }
+.fl-split p + p { margin-top: 20px }
+.fl-split .fl-btn { margin-top: 32px }
+.fl-feature { position: relative; width: 100%; aspect-ratio: .94; border-radius: 32px; overflow: hidden; object-fit: cover }
+.fl-feature span { position: absolute; bottom: 24px; left: 24px; padding: 12px 18px; display: flex; align-items: center; gap: 12px; font-weight: 590; border-radius: 32px; background: white }
+.fl-feature svg { width: 18px }
+.fl-steps { counter-reset: step }
+.fl-steps li { margin-top: 22px; padding-left: 50px; position: relative; counter-increment: step }
+.fl-steps li::before { position: absolute; left: 0; top: 0; width: 34px; height: 34px; border-radius: 50%; content: counter(step); display: grid; place-items: center; background: #e1efdd; color: var(--leaf); font-weight: 600 }
+.fl-steps b { font-weight: 610; font-size: 18px }
+.fl-steps p, .fl-drop p { font-size: 16px; margin-top: 3px; color: var(--muted) }
+.fl-article { max-width: 730px }
+.fl-article h2 { font-size: 27px; margin: 36px 0 16px }
+.fl-article p { font-size: 17px; line-height: 1.7; margin-bottom: 16px }
+.fl-article a, .fl-note a, .fl-cookie a { color: var(--leaf); text-decoration: underline; text-underline-offset: 3px }
+.fl-tool, .fl-contact { text-align: center }
+.fl-intro { max-width: 660px; margin: auto }
+.fl-drop, .fl-email { max-width: 660px; background: white; border: 1px solid var(--line); border-radius: 28px; margin: 36px auto 18px; padding: 46px 20px }
+.fl-drop { border: 2px dashed #afc7b3 }
+.fl-drop.is-dragging { border-color: var(--leaf); background: #e7f6e4 }
+.fl-drop > svg, .fl-email > svg { margin: 0 auto 22px; color: var(--leaf) }
+.fl-drop h2, .fl-email h2 { font-size: clamp(23px, 3vw, 31px); margin: 0 auto 12px; overflow-wrap: anywhere }
+.fl-drop .fl-btn, .fl-email .fl-actions { margin: 25px auto 14px }
+.fl-drop p:last-child, .fl-note, .fl-email p { font-size: 14px; line-height: 1.58; color: var(--muted) }
+.fl-email p { color: var(--leaf); min-height: 22px }
+.fl-email { padding-bottom: 26px }
+.fl-cookie { position: fixed; z-index: 6; bottom: 16px; left: 16px; padding: 22px; width: min(430px, 100vw - 32px); background: white; box-shadow: 0 8px 48px #0f31182b; border-radius: 20px; font-size: 14px }
+.fl-cookie p { margin-bottom: 14px }
+
+.fl-modal { position: fixed; margin: auto; inset: 0; border: 0; background: white; color: var(--ink); width: min(532px, 100vw - 28px); max-height: 92svh; border-radius: 28px; box-shadow: 0 24px 80px #0e211c24; overscroll-behavior: contain }
+.fl-modal::backdrop { background: #091f1b75; backdrop-filter: blur(5px) }
+.fl-dialog-body { padding: 30px; position: relative }
+.fl-close { position: absolute; right: 18px; top: 18px }
+.fl-result-head { display: flex; align-items: center; gap: 16px; margin: 0 36px 24px 0 }
+.fl-result-head h2 { margin-top: 5px; font-size: clamp(24px, 2vw, 29px); line-height: 1.15 }
+.fl-result-head img { width: 68px; height: 68px; border-radius: 50%; object-fit: cover; flex-shrink: 0 }
+.fl-preview { width: 100%; height: min(34svh, 340px); border-radius: 16px; object-fit: contain; background: #f3f5ee }
+.fl-dialog-actions { display: flex; flex-direction: column; margin-top: 18px; gap: 8px }
+.fl-dialog-actions .fl-btn { min-height: 50px }
+.fl-dialog-body > p { margin-top: 16px; font-size: 14px }
+.fl-portions { display: flex; align-items: center; gap: 6px; margin: 16px 0; font-size: 14px; font-weight: 550 }
+.fl-portions span { margin-right: auto }
+.fl-portions button { width: 14%; background: #f2f5ed; border-radius: 99px; min-height: 38px }
+.fl-portions button[aria-pressed=true] { color: white; background: var(--leaf) }
+.fl-modal .fl-macros { background: #f6f9f2; padding-inline: 18px; border-radius: 16px; margin-bottom: 10px }
+.fl-modal summary { padding-block: 14px; font-size: 15px; font-variant-numeric: tabular-nums }
+.fl-modal summary b { margin-right: auto; font-weight: 540; overflow-wrap: anywhere }
+.fl-modal summary strong { min-width: 70px; text-align: right; font-weight: 610 }
+.fl-modal summary span { color: var(--muted); font-weight: 450 }
+.fl-modal summary span, .fl-modal summary strong { flex: none }
+.fl-modal details p { color: var(--muted); margin: 0 0 14px 27px; font-size: 14px }
+.fl-modal details[open] svg { transform: rotate(180deg) }
+.fl-error { color: #a43521 }
+.fl-spin { margin: auto; animation: fl-rotate 1s linear infinite }
+@keyframes fl-rotate { to { transform: rotate(360deg) } }
+
+@media (max-width: 1160px) {
+  .fl { --gutter: 5vw }
+  .fl-bowl-result { width: 85% }
+  .fl-bowl-result .fl-macros { padding: 18px 20px }
+  .fl-bowl-result .fl-energy { gap: 7px; padding-right: 4% }
+  .fl-bowl-result .fl-flame { width: 38px; height: 38px }
+  .fl-bowl-result .fl-energy strong { font-size: 24px }
+  .fl-hero-inner { padding-block: 42px 78px }
+  .fl-hero .fl-actions { gap: 10px }
+  .fl-hero .fl-btn { padding: 0 20px; min-height: 52px; font-size: 15px }
+  .fl-benefits { margin-top: 18px }
+  .fl-split { gap: 6% }
+  .fl-bar nav { margin: 0 }
+}
+@media (min-width: 761px) and (max-width: 970px) {
+  .fl-tools { gap: 12px }
+  .fl-bar nav { gap: 18px; font-size: 14px }
+  .fl-logo { font-size: 22px }
+  .fl-logo img { width: 30px }
+  .fl-copy h1 { font-size: 6.75vw }
+  .fl-copy p { font-size: 16px }
+  .fl-hero .fl-btn { padding: 0 14px; font-size: 14px; gap: 6px; min-height: 48px }
+  .fl-hero .fl-actions { margin-top: 22px }
+  .fl-pin-salmon { left: -12%; --length: 5em }
+  .fl-pin-rice { --length: 4em }
+  .fl-pin-avocado { --length: 3em }
+  .fl-bowl-result { width: 94%; bottom: -8% }
+  .fl-bowl-result .fl-flame { display: none }
+  .fl-track { grid-auto-columns: calc((100% - 40px) / 3) }
+  .fl-feature { aspect-ratio: .8 }
+}
+@media (max-width: 760px) {
+  .fl { --gutter: max(20px, 5vw) }
+  .fl-header .fl-mobile-only { display: inline-flex; align-items: center; min-height: 44px }
+  .fl-tools { gap: 14px }
+  .fl-bar { height: 72px }
+  .fl-language, .fl-bar nav, .fl-drop h2 span { display: none }
+  .fl-bar nav.open { position: absolute; top: 94%; width: 100%; display: flex; align-items: stretch; flex-direction: column; background: white; gap: 0; box-shadow: 0 20px 32px #152d201a; border: 1px solid var(--line); border-radius: 18px; padding: 10px 20px }
+  .fl-bar nav .active::after { display: none }
+  .fl-logo { font-size: 22px; gap: 6px }
+  .fl-logo img { width: 31px; height: 31px }
+  .fl .fl-small { font-size: 13px; min-height: 38px; gap: 4px; padding: 0 15px }
+  .fl-hero { background: radial-gradient(ellipse 65% 32% at 50% 72%, #dcebcbb3, transparent) }
+  .fl-hero-inner { display: flex; flex-direction: column; padding-block: 30px 62px; gap: 34px }
+  .fl-copy { width: 100%; text-align: center }
+  .fl-badge { font-size: 12px; padding: 6px 12px }
+  .fl-copy h1 { font-size: clamp(44px, 13.2vw, 72px); margin: 18px 0 }
+  .fl-copy p { margin: auto; width: 100%; max-width: 420px; font-size: 16px; line-height: 1.48; text-wrap: balance }
+  .fl-copy .fl-actions { margin-top: 23px; width: 100% }
+  .fl .fl-actions .fl-btn { padding: 0 16px; min-height: 49px; font-size: 14px; gap: 7px }
+  .fl-actions .fl-btn svg { width: 18px }
+  .fl-benefits { justify-content: center; font-size: 12px; gap: 18px; margin-top: 14px }
+  .fl-benefits span { gap: 4px }
+  .fl-visual { width: min(100%, 476px); padding-bottom: 32px }
+  .fl-bowl { width: 83% }
+  .fl .fl-pin { font-size: clamp(10px, 2.8vw, 13px); padding: .58em .8em; gap: .35em }
+  .fl-pin-salmon { left: -10%; top: 15%; --length: 6em }
+  .fl-pin-avocado { --length: 4em }
+  .fl-pin-rice { --length: 4.4em }
+  .fl-pin i { height: 1px }
+  .fl-pin i::after { width: 8px; height: 8px; top: -3.5px; right: -4px; box-shadow: 0 0 0 3px #fff6 }
+  .fl-bowl-result { width: 97%; bottom: -1%; border-radius: 18px }
+  .fl .fl-macros { padding: 15px 17px; font-size: 12px; gap: 9px }
+  .fl-macro strong { font-size: 17px }
+  .fl-macro span { font-size: 11px; gap: 4px }
+  .fl-macro span::before { width: 6px; height: 6px }
+  .fl .fl-energy { padding-right: 4%; gap: 6px }
+  .fl .fl-energy strong { font-size: 21px }
+  .fl .fl-flame { width: 34px; height: 34px }
+  .fl-flame svg { width: 20px }
+  .fl-gallery { padding-block: 36px 42px; overflow: hidden }
+  .fl-section-line { gap: 12px; margin-bottom: 22px }
+  .fl-section-line h2 { font-size: clamp(22px, 5.4vw, 32px) }
+  .fl-section-line > div { gap: 6px }
+  .fl .fl-round { width: 36px; height: 36px }
+  .fl-track { gap: 14px; grid-auto-columns: min(74%, 264px); margin-right: calc(-1 * var(--gutter)); padding-right: var(--gutter) }
+  .fl-tile h3 { font-size: 18px; margin: 13px 0 4px }
+  .fl-faq, .fl-split { display: flex; flex-direction: column; padding-block: 50px; gap: 22px }
+  .fl-faq h2 { margin-bottom: 2px }
+  .fl-faq summary { font-size: 16px }
+  .fl-footer { padding: 34px 0 }
+  .fl-footer nav { gap: 14px; font-size: 14px }
+  .fl-footer .fl-section-line, .fl-legal { flex-direction: column; align-items: flex-start; gap: 16px }
+  .fl-split h1, .fl-intro h1, .fl-article h1 { font-size: clamp(42px, 11vw, 60px) }
+  .fl-feature { aspect-ratio: 1.2; margin-top: 14px }
+  .fl-tool, .fl-contact, .fl-article { padding-block: 40px 65px }
+  .fl-dialog-body { padding: 24px 18px }
+  .fl-close { top: 12px; right: 12px }
+  .fl-result-head { gap: 10px }
+  .fl-result-head img { width: 52px; height: 52px }
+  .fl-modal summary { gap: 6px; font-size: 14px }
+  .fl-modal .fl-macros { padding-inline: 12px }
+  .fl-modal .fl-flame { display: none }
+}
+@media (max-width: 385px) {
+  .fl { --gutter: 16px }
+  .fl .fl-actions { gap: 7px }
+  .fl .fl-actions .fl-btn { font-size: 13px; padding-inline: 11px; gap: 5px }
+  .fl .fl-flame { display: none }
+  .fl-logo { font-size: 20px }
+  .fl-tools { gap: 10px }
+  .fl .fl-small { padding: 0 11px }
+  .fl-section-line h2 { font-size: 20px }
+  .fl-section-line > div { gap: 4px }
+  .fl .fl-round { width: 33px; height: 33px }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fl *, .fl *::before, .fl *::after { transition: none !important }
+  html:lang(en) { scroll-behavior: auto }
+}

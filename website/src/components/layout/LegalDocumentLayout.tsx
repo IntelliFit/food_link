@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import { brand } from '@/content/brand'
 import { Button } from '@/components/ui/button'
@@ -10,6 +10,7 @@ type LegalDocumentLayoutProps = {
 }
 
 export function LegalDocumentLayout({ title, updatedAt, children }: LegalDocumentLayoutProps) {
+  const path = useLocation().pathname.replace(/\/+$/, '')
   return (
     <div className="min-h-svh bg-background">
       <header className="sticky top-0 z-40 border-b border-border/60 bg-background/90 backdrop-blur-md">
@@ -31,6 +32,9 @@ export function LegalDocumentLayout({ title, updatedAt, children }: LegalDocumen
             />
             <span className="text-sm font-medium text-foreground">{brand.shortName}</span>
           </div>
+          {(path === '/about' || path === '/privacy') && (
+            <a href={'/en' + path} lang="en" hrefLang="en" className="ml-auto text-sm font-medium">English</a>
+          )}
         </div>
       </header>
 
